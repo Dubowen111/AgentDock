@@ -5,10 +5,13 @@
   "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
+    "prestart": "npm run build:renderer",
     "smoke": "node scripts/smoke.mjs",
     "ui-smoke": "node scripts/ui-smoke.mjs",
+    "build:renderer": "esbuild renderer.js --bundle --format=iife --target=chrome130 --sourcemap --outfile=build/renderer.js",
     "rebuild": "electron-rebuild -f -w node-pty",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "predist": "npm run build:renderer"
   },
   "build": {
     "appId": "com.dbw.inkdesk",
@@ -55,7 +58,8 @@
   "devDependencies": {
     "@electron/rebuild": "^3.7.1",
     "electron": "^34.0.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
   },
   "dependencies": {
     "@xterm/addon-canvas": "^0.7.0",

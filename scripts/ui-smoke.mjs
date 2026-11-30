@@ -51,8 +51,8 @@ const checks = [];
 const push = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
 
 const origin = await js(`(async () => {
-  const s = await ipc.loadSettings();
-  const v = computeLayoutView();
+  const s = await window.api.loadSettings();
+  const css = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
   return {
     settings: {
       histLeft: s.histLeft,
@@ -62,16 +62,15 @@ const origin = await js(`(async () => {
       currentHeight: s.currentHeight,
       inputHeight: s.inputHeight
     },
-    view: { histLeft: v.histLeft, chatLeft: v.chatLeft, histSplit: v.histSplit, chatSplit: v.chatSplit },
-    height: layoutHeight()
+    css: { histLeft: css('--hist-left'), chatLeft: css('--chat-left'), histSplit: css('--hist-split'), chatSplit: css('--chat-split') }
   };
 })()`);
-push('读取原始布局', origin && !origin.__exception && origin.view, origin);
+push('读取原始布局', origin && !origin.__exception && origin.css, origin);
 
 const initial = await js(`(() => ({
   tabs: document.querySelectorAll('#tabs .tab').length,
   welcome: !!document.querySelector('.welcome-page'),
-  welcomeVisible: !!document.querySelector('.welcome-page') && document.querySelector('.welcome-page').style.display !== 'none',
+  welcomeVisible: !!document.querySelector('.welcome-page') && document.querySelector('.welcome-page').closest('.term-pane').style.display !== 'none',
   historyRows: document.querySelectorAll('#global-history .session-item').length,
   quickItems: document.querySelectorAll('#quickbar .quick').length,
   poemCard: !!document.querySelector('.poem-card-vertical')
@@ -107,32 +106,34 @@ const tab2 = await js(`(() => {
 })()`);
 push('标签切换', tab2 && tab2.tabs === 2 && tab2.activeIndex === 0 && tab2.visiblePanes === 1, tab2);
 
-const prompt = await js(`(async () => {
-  await insertText('交互冒烟');
-  const text = getPromptText();
-  setPromptText('');
-  return { text, cleared: getPromptText() === '', focused: document.activeElement === document.getElementById('prompt') };
+const prompt = await js(`(() => {
+  const el = document.getElementById('prompt');
+  el.focus();
+  document.execCommand('insertText', false, '交互冒烟');
+  const text = el.textContent;
+  document.getElementById('clear-btn').click();
+  return { text, cleared: el.textContent === '', focused: document.activeElement === el };
 })()`);
 push('输入区插入与清空', prompt && prompt.text.includes('交互冒烟') && prompt.cleared, prompt);
 
 const historyOpen = await js(`(async () => {
   const li = document.querySelector('#global-history .session-item');
   if (!li) return { skip: true };
-  const before = state.tabs.length;
+  const before = document.querySelectorAll('#tabs .tab').length;
   li.click();
   await new Promise((r) => setTimeout(r, 1200));
-  const tab = state.tabs[state.tabs.length - 1];
+  const active = document.querySelector('#tabs .tab.active');
+  const pane = Array.from(document.querySelectorAll('#terminals .term-pane')).find((p) => p.style.display !== 'none' && p.querySelector('.chat-log'));
   return {
-    added: state.tabs.length - before,
-    sessionId: tab && tab.sessionId,
-    hasTitle: !!(tab && tab.title),
-    logNodes: tab ? tab.log.querySelectorAll('*').length : 0,
-    active: state.activeClientId === (tab && tab.clientId)
+    added: document.querySelectorAll('#tabs .tab').length - before,
+    hasTitle: !!active && active.textContent.trim().length > 1,
+    logNodes: pane ? pane.querySelectorAll('.chat-log > *').length : 0,
+    activeVisible: !!pane
   };
 })()`);
-push('点击历史打开会话', historyOpen && (historyOpen.skip || (historyOpen.added === 1 && historyOpen.sessionId && historyOpen.hasTitle && historyOpen.logNodes > 0 && historyOpen.active)), historyOpen);
+push('点击历史打开会话', historyOpen && (historyOpen.skip || (historyOpen.added === 1 && historyOpen.hasTitle && historyOpen.logNodes > 0 && historyOpen.activeVisible)), historyOpen);
 
-await js(`(() => { const tab = state.tabs[state.tabs.length - 1]; if (tab) closeTab(tab); return state.tabs.length; })()`);
+await js(`(() => { const close = document.querySelector('#tabs .tab.active .tab-close'); if (close) close.click(); return document.querySelectorAll('#tabs .tab').length; })()`);
 
 const search = await js(`(() => {
   const input = document.getElementById('global-search');
@@ -199,43 +200,53 @@ const skillMenu = await js(`(async () => {
 push('技能菜单', skillMenu && skillMenu.open && skillMenu.items > 0 && skillMenu.closed, skillMenu);
 
 const drag = await js(`(async () => {
-  const before = Object.assign({}, computeLayoutView());
-  const el = document.getElementById('resizer-browse');
-  const rect = el.getBoundingClientRect();
-  const x = rect.left + 2;
-  const y = rect.top + 10;
-  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: x, clientY: y }));
-  window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x + 24, clientY: y }));
-  await new Promise((r) => setTimeout(r, 60));
-  const mid = Object.assign({}, computeLayoutView());
-  window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x + 24, clientY: y }));
+  const css = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hist-left')) || 0;
+  const dragBy = (delta) => {
+    const el = document.getElementById('resizer-browse');
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + 2;
+    const y = rect.top + 10;
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: x, clientY: y }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x + delta, clientY: y }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x + delta, clientY: y }));
+  };
+  const before = css();
+  dragBy(24);
   await new Promise((r) => setTimeout(r, 400));
-  const saved = await ipc.loadSettings();
+  const mid = css();
+  const saved = await window.api.loadSettings();
+  dragBy(before - mid);
+  await new Promise((r) => setTimeout(r, 400));
+  const after = css();
+  const savedAfter = await window.api.loadSettings();
+  await window.api.saveSettings(${JSON.stringify(origin.settings)});
   return {
-    changed: mid.histLeft !== before.histLeft,
-    persisted: saved.histLeft === Math.round(mid.histLeft),
-    cssChanged: document.documentElement.style.getPropertyValue('--hist-left') === Math.round(mid.histLeft) + 'px',
-    before: before.histLeft,
-    mid: mid.histLeft,
-    saved: saved.histLeft
+    before,
+    mid,
+    after,
+    changed: mid !== before,
+    persisted: saved.histLeft === Math.round(mid),
+    restored: Math.abs(after - before) <= 1,
+    restoredSaved: savedAfter.histLeft === Math.round(after)
   };
 })()`);
-push('拖拽分栏', drag && drag.changed && drag.cssChanged, drag);
-push('拖拽结果持久化', drag && drag.persisted, drag && { saved: drag.saved, mid: drag.mid });
+push('拖拽分栏', drag && drag.changed, drag);
+push('拖拽结果持久化', drag && drag.persisted, drag);
+push('拖拽后还原', drag && drag.restored && drag.restoredSaved && Math.abs(drag.after - drag.before) <= 1, drag);
 
-const restore = await js(`(async () => {
-  for (const tab of state.tabs.slice()) closeTab(tab);
-  Object.assign(layout, ${JSON.stringify(origin.view)});
-  applyLayoutVars();
-  await ipc.saveSettings(${JSON.stringify(origin.settings)});
+const cleanup = await js(`(() => {
+  let guard = 20;
+  while (document.querySelector('#tabs .tab') && guard-- > 0) {
+    document.querySelector('#tabs .tab .tab-close').click();
+  }
+  const welcome = document.querySelector('.welcome-page');
   return {
-    tabs: state.tabs.length,
-    activeTabs: document.querySelectorAll('#tabs .tab').length,
-    welcomeVisible: document.querySelector('.welcome-page').style.display !== 'none',
-    histLeft: computeLayoutView().histLeft
+    tabs: document.querySelectorAll('#tabs .tab').length,
+    welcomeVisible: !!welcome && welcome.closest('.term-pane').style.display !== 'none',
+    histLeft: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hist-left')) || 0
   };
 })()`);
-push('测试后还原', restore && restore.tabs === 0 && restore.activeTabs === 0 && restore.welcomeVisible && restore.histLeft === origin.view.histLeft, restore);
+push('测试后还原', cleanup && cleanup.tabs === 0 && cleanup.welcomeVisible && Math.abs(cleanup.histLeft - origin.css.histLeft) <= 1, cleanup);
 push('无页面异常', exceptions.length === 0, exceptions);
 
 const failed = checks.filter((c) => !c.ok);

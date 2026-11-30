@@ -1,4 +1,5 @@
 node_modules/
+build/
 dist/
 Claude临时文件/
 执行时备份库/
