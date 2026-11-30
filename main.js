@@ -2,11 +2,14 @@ const { app, BrowserWindow, ipcMain, screen, shell, dialog } = require('electron
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { spawn, execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const crypto = require('crypto');
 const { CLAUDE_DIR, SKILLS_DIR } = require('./src/main/paths');
-const { migrateUserData, attachmentDir, readSettings, writeSettings } = require('./src/main/services/settings');
+const { migrateUserData, readSettings, writeSettings } = require('./src/main/services/settings');
 const quickService = require('./src/main/services/quick');
+const sessions = require('./src/main/services/sessions');
+const files = require('./src/main/services/files');
+const launcher = require('./src/main/services/launcher');
 
 migrateUserData();
 
@@ -83,32 +86,6 @@ function createWindow() {
     mainWindow = null;
   });
   startFullscreenWatcher();
-}
-
-function findClaude() {
-  const home = os.homedir();
-  const fixed = [
-    'C:/Program Files/nodejs/node_modules/@anthropic-ai/claude-code/bin/claude.exe',
-    path.join(home, '.local', 'bin', 'claude.exe'),
-    path.join(home, '.local', 'bin', 'claude.cmd'),
-    path.join(home, 'AppData', 'Local', 'Programs', 'claude', 'claude.exe')
-  ];
-  for (const p of fixed) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch (err) {}
-  }
-  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  const names = ['claude.exe', 'claude.cmd', 'claude.bat', 'claude'];
-  for (const dir of dirs) {
-    for (const name of names) {
-      const p = path.join(dir, name);
-      try {
-        if (fs.existsSync(p)) return p;
-      } catch (err) {}
-    }
-  }
-  return null;
 }
 
 let normalBounds = null;
@@ -492,601 +469,41 @@ ipcMain.handle('settings:load', () => readSettings());
 
 ipcMain.handle('settings:save', (event, patch) => writeSettings(patch));
 
-ipcMain.handle('history:list', () => listAllSessions());
-
-function projectKeyOf(cwd) {
-  return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
-}
-
-function projectsRoot() {
-  return path.join(CLAUDE_DIR, 'projects');
-}
-
-function readSessionMeta(full, size) {
-  let title = '';
-  let cwd = '';
-  let headText = '';
-  try {
-    const fd = fs.openSync(full, 'r');
-    try {
-      const hl = Math.min(size, 262144);
-      const head = Buffer.alloc(hl);
-      fs.readSync(fd, head, 0, hl, 0);
-      headText = head.toString('utf8');
-      const tl = Math.min(size, 262144);
-      const tail = Buffer.alloc(tl);
-      fs.readSync(fd, tail, 0, tl, size - tl);
-      const tailText = tail.toString('utf8');
-      for (const line of tailText.split('\n')) {
-        if (line.indexOf('"type":"ai-title"') < 0) continue;
-        try {
-          const o = JSON.parse(line);
-          if (o.aiTitle) title = o.aiTitle;
-        } catch (err) {}
-      }
-      for (const line of headText.split('\n')) {
-        if (cwd) break;
-        if (line.indexOf('"cwd"') < 0) continue;
-        try {
-          const o = JSON.parse(line);
-          if (o.cwd) cwd = o.cwd;
-        } catch (err) {}
-      }
-      if (!title) {
-        for (const line of headText.split('\n')) {
-          if (line.indexOf('"type":"user"') < 0) continue;
-          try {
-            const o = JSON.parse(line);
-            if (o.isMeta || o.isSidechain) continue;
-            const c = o.message && o.message.content;
-            let t = '';
-            if (typeof c === 'string') t = c;
-            else if (Array.isArray(c)) {
-              const b = c.find((x) => x.type === 'text');
-              if (b) t = b.text;
-            }
-            t = String(t).trim();
-            if (t && !/^<(command-name|local-command|system-reminder)/.test(t)) {
-              title = t.slice(0, 40);
-              break;
-            }
-          } catch (err) {}
-        }
-      }
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch (err) {}
-  return { title, cwd };
-}
-
-function listSessionsIn(dir) {
-  let names = [];
-  try {
-    names = fs.readdirSync(dir);
-  } catch (err) {
-    return [];
-  }
-  const out = [];
-  for (const name of names) {
-    if (!/\.jsonl$/i.test(name)) continue;
-    const full = path.join(dir, name);
-    let st;
-    try {
-      st = fs.statSync(full);
-    } catch (err) {
-      continue;
-    }
-    if (st.size < 500) continue;
-    out.push({ id: name.replace(/\.jsonl$/i, ''), mtime: st.mtimeMs, file: full, size: st.size });
-  }
-  return out;
-}
-
-function listAllSessions() {
-  const root = projectsRoot();
-  let dirs = [];
-  try {
-    dirs = fs.readdirSync(root);
-  } catch (err) {
-    return { cwd: process.cwd(), sessions: [] };
-  }
-  const sessions = [];
-  for (const d of dirs) {
-    const dir = path.join(root, d);
-    let st;
-    try {
-      st = fs.statSync(dir);
-    } catch (err) {
-      continue;
-    }
-    if (!st.isDirectory()) continue;
-    const list = listSessionsIn(dir).sort((a, b) => b.mtime - a.mtime).slice(0, 60);
-    for (const sess of list) {
-      const meta = readSessionMeta(sess.file, sess.size);
-      sessions.push({
-        id: sess.id,
-        key: d,
-        cwd: meta.cwd || '',
-        title: meta.title || '对话',
-        mtime: sess.mtime
-      });
-    }
-  }
-  sessions.sort((a, b) => b.mtime - a.mtime);
-  return { cwd: process.cwd(), sessions: sessions.slice(0, 300) };
-}
-
-function sessionResultText(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.map((b) => {
-    if (b.type === 'text') return b.text || '';
-    if (b.type === 'image') return '[图片]';
-    return '';
-  }).join('\n');
-}
-
-function readSessionEvents(key, id) {
-  if (!/^[A-Za-z0-9-]+$/.test(String(key)) || !/^[0-9a-fA-F-]+$/.test(String(id))) return [];
-  const full = path.join(projectsRoot(), String(key), String(id) + '.jsonl');
-  let raw = '';
-  try {
-    raw = fs.readFileSync(full, 'utf8');
-  } catch (err) {
-    return [];
-  }
-  const events = [];
-  const toolResults = new Map();
-  for (const line of raw.split('\n')) {
-    if (!line.trim()) continue;
-    let o;
-    try {
-      o = JSON.parse(line);
-    } catch (err) {
-      continue;
-    }
-    if (o.isSidechain) continue;
-    if (o.type === 'user') {
-      if (o.isMeta) continue;
-      const c = o.message && o.message.content;
-      if (typeof c === 'string') {
-        if (c.trim()) events.push({ role: 'user', text: c });
-      } else if (Array.isArray(c)) {
-        for (const b of c) {
-          if (b.type === 'text') {
-            const t = b.text || '';
-            if (t.trim() && !/^<(command-name|local-command|system-reminder)/.test(t.trim()) && !/^\[Request interrupted by user/.test(t.trim())) {
-              events.push({ role: 'user', text: t });
-            }
-          } else if (b.type === 'tool_result') {
-            toolResults.set(b.tool_use_id, { text: sessionResultText(b.content), isError: !!b.is_error });
-          }
-        }
-      }
-    } else if (o.type === 'assistant') {
-      const c = o.message && o.message.content;
-      if (!Array.isArray(c)) continue;
-      for (const b of c) {
-        if (b.type === 'text') {
-          if ((b.text || '').trim()) events.push({ role: 'assistant', text: b.text });
-        } else if (b.type === 'thinking') {
-          if ((b.thinking || '').trim()) events.push({ role: 'thinking', text: b.thinking });
-        } else if (b.type === 'tool_use') {
-          events.push({ role: 'tool', id: b.id, name: b.name, input: b.input });
-        }
-      }
-    }
-  }
-  for (const ev of events) {
-    if (ev.role !== 'tool') continue;
-    const r = toolResults.get(ev.id);
-    if (r) {
-      ev.result = r.text;
-      ev.isError = r.isError;
-    }
-  }
-  return events.slice(-400);
-}
+ipcMain.handle('history:list', () => sessions.listAllSessions());
 
 ipcMain.handle('session:history', (event, payload) => readSessionEvents(payload && payload.key, payload && payload.id));
 
-ipcMain.handle('session:delete', async (event, payload) => {
-  const key = String((payload && payload.key) || '');
-  const id = String((payload && payload.id) || '');
-  if (!/^[A-Za-z0-9-]+$/.test(key) || !/^[0-9a-fA-F-]+$/.test(id)) return { ok: false, error: '无效参数' };
-  const full = path.join(projectsRoot(), key, id + '.jsonl');
-  try {
-    await shell.trashItem(full);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('session:delete', (event, payload) => sessions.deleteSession(payload));
 
-ipcMain.handle('dir:list', (event, target) => {
-  let current = process.cwd();
-  try {
-    if (target && fs.statSync(target).isDirectory()) current = path.resolve(target);
-  } catch (err) {}
-  const drives = [];
-  const hidden = hiddenDriveMask();
-  for (let c = 65; c <= 90; c++) {
-    const d = String.fromCharCode(c) + ':\\';
-    try {
-      if (fs.existsSync(d) && !(hidden & (1 << (c - 65)))) drives.push(d);
-    } catch (err) {}
-  }
-  let parent = null;
-  try {
-    const p = path.dirname(current);
-    if (p && p !== current) parent = p;
-  } catch (err) {}
-  let dirs = [];
-  try {
-    dirs = fs
-      .readdirSync(current, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => ({ name: e.name, path: path.join(current, e.name) }));
-  } catch (err) {}
-  dirs.sort((a, b) => {
-    const da = a.name.startsWith('.') ? 1 : 0;
-    const db = b.name.startsWith('.') ? 1 : 0;
-    return da - db || a.name.localeCompare(b.name);
-  });
-  let files = [];
-  try {
-    files = fs
-      .readdirSync(current, { withFileTypes: true })
-      .filter((e) => e.isFile())
-      .map((e) => {
-        const full = path.join(current, e.name);
-        let mtime = 0;
-        try {
-          mtime = fs.statSync(full).mtimeMs;
-        } catch (err) {}
-        return { name: e.name, path: full, mtime };
-      });
-  } catch (err) {}
-  files.sort((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name));
-  return { path: current, parent, dirs, drives, files };
-});
+ipcMain.handle('dir:list', (event, target) => files.listDir(target));
 
-ipcMain.handle('dir:create', (event, target, name) => {
-  let parent = null;
-  try {
-    if (target && fs.statSync(target).isDirectory()) parent = path.resolve(target);
-  } catch (err) {}
-  if (!parent) return { ok: false, error: '目录不存在' };
-  let base = String(name || '').trim() || '新建文件夹';
-  if (/[\\/:*?"<>|]/.test(base)) return { ok: false, error: '名称不能包含 \\ / : * ? " < > |' };
-  let candidate = path.join(parent, base);
-  let index = 2;
-  while (fs.existsSync(candidate)) candidate = path.join(parent, base + ' (' + index++ + ')');
-  try {
-    fs.mkdirSync(candidate);
-    return { ok: true, path: candidate, name: path.basename(candidate) };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('dir:create', (event, target, name) => files.createDir(target, name));
 
-ipcMain.handle('file:create', (event, target, name) => {
-  let parent = null;
-  try {
-    if (target && fs.statSync(target).isDirectory()) parent = path.resolve(target);
-  } catch (err) {}
-  if (!parent) return { ok: false, error: '目录不存在' };
-  let base = String(name || '').trim() || '新建文件.txt';
-  if (/[\\/:*?"<>|]/.test(base)) return { ok: false, error: '名称不能包含 \\ / : * ? " < > |' };
-  if (!path.extname(base)) base += '.txt';
-  const candidate = path.join(parent, base);
-  try {
-    if (fs.existsSync(candidate)) return { ok: false, error: '同名文件已存在' };
-    fs.writeFileSync(candidate, '');
-    return { ok: true, path: candidate, name: path.basename(candidate) };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('file:create', (event, target, name) => files.createFile(target, name));
 
-let driveMaskCache = { mask: 0, time: 0 };
+ipcMain.handle('dir:open-admin', (event, target) => launcher.openAdmin(target, sendToRenderer));
 
-function hiddenDriveMask() {
-  if (Date.now() - driveMaskCache.time < 5000) return driveMaskCache.mask;
-  let mask = 0;
-  for (const hive of ['HKCU', 'HKLM']) {
-    try {
-      const out = execFileSync('reg.exe', ['query', hive + '\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', '/v', 'NoDrives'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-      const m = out.match(/NoDrives\s+REG_DWORD\s+0x([0-9a-f]+)/i);
-      if (m) mask |= parseInt(m[1], 16);
-    } catch (err) {}
-  }
-  driveMaskCache = { mask, time: Date.now() };
-  return mask;
-}
+ipcMain.handle('dir:open-claude-wt', (event, target, admin) => launcher.openClaudeWt(target, admin, sendToRenderer));
 
-function psQuote(value) {
-  return "'" + String(value).replace(/'/g, "''") + "'";
-}
+ipcMain.handle('file:read', (event, target) => files.readFile(target));
 
-ipcMain.handle('dir:open-admin', (event, target) => {
-  let dir = null;
-  try {
-    if (target && fs.statSync(target).isDirectory()) dir = path.resolve(target);
-  } catch (err) {}
-  if (!dir) return { ok: false, error: '目录不存在' };
-  const claude = findClaude();
-  const run = claude && claude.toLowerCase().endsWith('.exe') ? '& ' + psQuote(claude) : 'claude';
-  const inner = 'Set-Location -LiteralPath ' + psQuote(dir) + '; ' + run;
-  const command =
-    "Start-Process -WindowStyle Normal -FilePath 'powershell.exe' -ArgumentList '-NoExit','-Command'," +
-    psQuote(inner) +
-    ' -Verb RunAs';
-  try {
-    const child = spawn('powershell.exe', ['-NoProfile', '-Command', command], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-    let stderr = '';
-    child.stderr.on('data', (data) => { stderr += data; });
-    child.on('error', (err) => sendToRenderer('notice', '管理员身份打开失败: ' + err.message));
-    child.on('exit', (code) => {
-      if (code !== 0) sendToRenderer('notice', '管理员身份打开失败（可能已取消授权）' + (stderr.trim() ? ': ' + stderr.trim() : ''));
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('file:write', (event, target, data) => files.writeFile(target, data));
 
-ipcMain.handle('dir:open-claude-wt', (event, target, admin) => {
-  let dir = null;
-  try {
-    if (target && fs.statSync(target).isDirectory()) dir = path.resolve(target);
-  } catch (err) {}
-  if (!dir) return { ok: false, error: '目录不存在' };
-  const claude = findClaude();
-  const run = claude && claude.toLowerCase().endsWith('.exe') ? '& ' + psQuote(claude) : 'claude';
-  if (!admin) {
-    try {
-      const child = spawn('wt.exe', ['-d', dir, 'powershell.exe', '-NoExit', '-Command', run], { detached: true, stdio: 'ignore', windowsHide: true });
-      child.on('error', (err) => sendToRenderer('notice', '打开 Windows Terminal 失败: ' + err.message));
-      child.unref();
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err.message };
-    }
-  }
-  const list = ['-d', dir, 'powershell.exe', '-NoExit', '-Command', run].map(psQuote).join(',');
-  const command = "Start-Process -FilePath 'wt.exe' -ArgumentList @(" + list + ') -Verb RunAs';
-  try {
-    const child = spawn('powershell.exe', ['-NoProfile', '-Command', command], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-    let stderr = '';
-    child.stderr.on('data', (data) => { stderr += data; });
-    child.on('error', (err) => sendToRenderer('notice', '管理员身份打开失败: ' + err.message));
-    child.on('exit', (code) => {
-      if (code !== 0) sendToRenderer('notice', '管理员身份打开失败（可能已取消授权）' + (stderr.trim() ? ': ' + stderr.trim() : ''));
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('file:rename', (event, target, name) => files.renameFile(target, name));
 
-const FILE_IMAGE_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon' };
+ipcMain.handle('file:delete', (event, target) => files.deleteFile(target));
 
-ipcMain.handle('file:read', (event, target) => {
-  try {
-    const stat = fs.statSync(target);
-    if (!stat.isFile()) return { ok: false, error: '不是文件' };
-    const ext = path.extname(target).slice(1).toLowerCase();
-    if (FILE_IMAGE_MIME[ext]) {
-      return { ok: true, kind: 'image', mime: FILE_IMAGE_MIME[ext], data: fs.readFileSync(target).toString('base64') };
-    }
-    if (stat.size > 5 * 1024 * 1024) return { ok: false, error: '文件过大（超过 5MB）' };
-    return { ok: true, kind: 'text', data: fs.readFileSync(target, 'utf8') };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('dialog:pick-dir', () => files.pickDirectory());
 
-ipcMain.handle('file:write', (event, target, data) => {
-  try {
-    fs.writeFileSync(target, String(data || ''), 'utf8');
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('file:save-png', (event, target, dataUrl) => files.savePng(target, dataUrl));
 
-ipcMain.handle('file:rename', (event, target, name) => {
-  const clean = String(name || '').trim();
-  if (!clean || /[\\/:*?"<>|]/.test(clean) || clean === '.' || clean === '..') return { ok: false, error: '名称无效' };
-  try {
-    const dest = path.join(path.dirname(target), clean);
-    if (dest === target) return { ok: true, path: target };
-    if (fs.existsSync(dest)) return { ok: false, error: '同名文件已存在' };
-    fs.renameSync(target, dest);
-    return { ok: true, path: dest };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('path:probe', (event, target) => files.probePath(target));
 
-ipcMain.handle('file:delete', async (event, target) => {
-  try {
-    await shell.trashItem(target);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
+ipcMain.handle('file:open-with', (event, target, app) => launcher.openWith(target, app, sendToRenderer));
 
-ipcMain.handle('dialog:pick-dir', async () => {
-  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
-  const res = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
-  return res.canceled || !res.filePaths.length ? '' : res.filePaths[0];
-});
+ipcMain.handle('attach:save-buffer', (event, payload) => files.saveAttachment(payload));
 
-function ideaExe() {
-  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  for (const dir of dirs) {
-    const p = path.join(dir, 'idea64.exe');
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch (err) {}
-  }
-  const local = process.env.LOCALAPPDATA || '';
-  const roots = [
-    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'JetBrains'),
-    path.join(process.env['ProgramFiles(x86)'] || '', 'JetBrains'),
-    path.join(local, 'Programs'),
-    path.join(local, 'JetBrains', 'Toolbox', 'apps')
-  ];
-  const found = [];
-  const walk = (dir, depth) => {
-    if (depth < 0 || !dir) return;
-    let entries = [];
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch (err) {
-      return;
-    }
-    for (const e of entries) {
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) walk(p, depth - 1);
-      else if (/^idea64\.exe$/i.test(e.name)) found.push(p);
-    }
-  };
-  for (const root of roots) walk(root, 5);
-  found.sort().reverse();
-  return found[0] || null;
-}
-
-function typoraExe() {
-  const candidates = [];
-  const desktopDirs = [];
-  try {
-    desktopDirs.push(app.getPath('desktop'));
-  } catch (err) {}
-  desktopDirs.push(path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop'));
-  for (const dir of desktopDirs) {
-    try {
-      const target = shell.readShortcutLink(path.join(dir, 'Typora.lnk')).target;
-      if (target) candidates.push(target);
-    } catch (err) {}
-  }
-  candidates.push(
-    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Typora', 'Typora.exe'),
-    path.join(process.env.ProgramFiles || '', 'Typora', 'Typora.exe'),
-    path.join(process.env['ProgramFiles(x86)'] || '', 'Typora', 'Typora.exe')
-  );
-  for (const p of candidates) {
-    try {
-      if (p && fs.existsSync(p)) return p;
-    } catch (err) {}
-  }
-  return null;
-}
-
-ipcMain.handle('file:save-png', (event, target, dataUrl) => {
-  try {
-    const dir = path.dirname(target);
-    const base = path.basename(target, path.extname(target));
-    let dest = path.join(dir, base + '_批注.png');
-    let n = 1;
-    while (fs.existsSync(dest)) dest = path.join(dir, base + '_批注' + n++ + '.png');
-    fs.writeFileSync(dest, Buffer.from(String(dataUrl).split(',')[1] || '', 'base64'));
-    return { ok: true, path: dest };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
-
-ipcMain.handle('path:probe', async (event, target) => {
-  try {
-    const p = String(target || '').trim();
-    if (!p) return { ok: false, exists: false };
-    const st = fs.statSync(p);
-    const isImage = !st.isDirectory() && /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(p);
-    return { ok: true, exists: true, isDir: st.isDirectory(), isImage };
-  } catch (err) {
-    return { ok: false, exists: false };
-  }
-});
-
-ipcMain.handle('file:open-with', async (event, target, app) => {
-  try {
-    if (app === 'explorer') {
-      let isDir = false;
-      try {
-        isDir = fs.statSync(target).isDirectory();
-      } catch (err) {}
-      if (isDir) {
-        const err = await shell.openPath(target);
-        if (err) return { ok: false, error: err };
-      } else {
-        shell.showItemInFolder(target);
-      }
-      return { ok: true };
-    }
-    if (app === 'default') {
-      const err = await shell.openPath(target);
-      if (err) return { ok: false, error: err };
-      return { ok: true };
-    }
-    if (app === 'notepad') {
-      const child = spawn('notepad.exe', [target], { detached: true, stdio: 'ignore' });
-      child.on('error', (err) => sendToRenderer('notice', '打开记事本失败: ' + err.message));
-      child.unref();
-      return { ok: true };
-    }
-    if (app === 'typora') {
-      const exe = typoraExe();
-      if (!exe) return { ok: false, error: '未找到 Typora' };
-      const child = spawn(exe, [target], { detached: true, stdio: 'ignore' });
-      child.on('error', (err) => sendToRenderer('notice', '打开 Typora 失败: ' + err.message));
-      child.unref();
-      return { ok: true };
-    }
-    if (app === 'vscode') {
-      const isDir = fs.statSync(target).isDirectory();
-      const exe = vsCodeExe();
-      const arg = isDir ? '.' : '"' + target + '"';
-      const opts = { cwd: isDir ? target : path.dirname(target), detached: true, stdio: 'ignore', windowsHide: true };
-      const child = exe ? spawn(exe, [target], opts) : spawn('cmd.exe', ['/d', '/s', '/c', 'code ' + arg], opts);
-      child.on('error', (err) => sendToRenderer('notice', '打开 VS Code 失败: ' + err.message));
-      child.unref();
-      return { ok: true };
-    }
-    if (app === 'idea') {
-      const exe = ideaExe();
-      if (!exe) return { ok: false, error: '未找到 IntelliJ IDEA' };
-      const child = spawn(exe, [target], { detached: true, stdio: 'ignore', windowsHide: true });
-      child.on('error', (err) => sendToRenderer('notice', '打开 IDEA 失败: ' + err.message));
-      child.unref();
-      return { ok: true };
-    }
-    return { ok: false, error: '未知打开方式' };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
-
-ipcMain.handle('attach:save-buffer', (event, payload) => {
-  const dir = attachmentDir();
-  const ext = path.extname(payload.name || '') || '.png';
-  const dest = path.join(dir, 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext);
-  fs.writeFileSync(dest, Buffer.from(payload.data));
-  return dest;
-});
-
-ipcMain.handle('attach:copy-file', (event, srcPath) => {
-  const dir = attachmentDir();
-  const base = path.basename(srcPath);
-  let dest = path.join(dir, base);
-  if (fs.existsSync(dest)) dest = path.join(dir, Date.now() + '-' + base);
-  fs.copyFileSync(srcPath, dest);
-  return dest;
-});
+ipcMain.handle('attach:copy-file', (event, srcPath) => files.copyAttachment(srcPath));
 
 ipcMain.handle('quick:load', () => quickService.load());
 
@@ -1520,7 +937,7 @@ function chatKillProc(entry) {
 function chatSpawn(entry, resumeId) {
   chatKillProc(entry);
   entry.buf = '';
-  const cli = findClaude();
+  const cli = launcher.findClaude();
   if (!cli) return { ok: false, error: '未找到 claude 可执行文件' };
   const args = [
     '-p',
