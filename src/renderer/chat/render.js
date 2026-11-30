@@ -3,8 +3,7 @@ import { state } from '../core/state.js';
 import { CHAT_STAGES } from '../core/constants.js';
 import { modelIconSrc } from '../core/format.js';
 import { chatMd } from './markdown.js';
-
-export const chatHost = { syncPeek: null };
+import { schedulePeekSync } from '../workspace/peek.js';
 
 export function chatScroll(tab, force) {
   if (force || tab.autoScroll) tab.log.scrollTop = tab.log.scrollHeight;
@@ -166,7 +165,7 @@ export function chatSetStage(tab, key) {
   p.head.querySelector('.chat-stage-text').textContent = meta.title;
   p.head.classList.toggle('done', key === 'done');
   p.head.classList.toggle('failed', key === 'error' || key === 'interrupted');
-  if (chatHost.syncPeek) chatHost.syncPeek(tab);
+  schedulePeekSync(tab);
 }
 
 export function chatAddGroup(tab) {
