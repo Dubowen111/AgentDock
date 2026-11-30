@@ -113,3 +113,17 @@ export async function insertText(text) {
   }
   insertPromptTextNode(raw);
 }
+
+export async function insertPromptText(text) {
+  const raw = String(text || '').trim();
+  if (isImagePath(raw)) {
+    const info = await ipc.probePath(raw);
+    if (info && info.exists && info.isImage) {
+      els.prompt.focus();
+      insertPromptNode(makePromptThumb(raw));
+      return;
+    }
+  }
+  els.prompt.focus();
+  insertPromptTextNode(raw);
+}
