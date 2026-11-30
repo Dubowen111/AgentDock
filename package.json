@@ -6,6 +6,7 @@
   "scripts": {
     "start": "electron .",
     "smoke": "node scripts/smoke.mjs",
+    "ui-smoke": "node scripts/ui-smoke.mjs",
     "rebuild": "electron-rebuild -f -w node-pty",
     "dist": "electron-builder --win nsis"
   },
