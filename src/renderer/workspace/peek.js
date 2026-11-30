@@ -68,3 +68,7 @@ export function schedulePeekClose() {
   clearTimeout(peekCloseTimer);
   peekCloseTimer = setTimeout(() => closePeek(), 300);
 }
+
+export function cancelPeekClose() {
+  clearTimeout(peekCloseTimer);
+}

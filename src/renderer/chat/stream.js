@@ -1,0 +1,167 @@
+import { state } from '../core/state.js';
+import { ipc } from '../core/ipc.js';
+import { CHAT_STAGES } from '../core/constants.js';
+import { chatScroll, chatAddNote, chatAddGroup, chatAddText, chatAddThinking, chatProgressEnsure, chatStagePush, chatStageAddTool, chatStageUpdateToolDesc, chatSetStage, chatSetToolInput, chatAddToolCard, chatAttachToolResult, chatResultText } from './render.js';
+import { chatMd } from './markdown.js';
+import { schedulePeekSync } from '../workspace/peek.js';
+import { markDone, clearDone } from '../workspace/sessions.js';
+
+function handleChatStream(tab, ev, hasParent) {
+  if (!ev || hasParent) return;
+  if (ev.type === 'message_start') {
+    clearDone(tab);
+    tab.blocks = new Map();
+    if (!tab.group) tab.group = chatAddGroup(tab);
+    return;
+  }
+  if (ev.type === 'content_block_start') {
+    if (!tab.group) tab.group = chatAddGroup(tab);
+    chatProgressEnsure(tab);
+    const cb = ev.content_block || {};
+    if (cb.type === 'text') {
+      chatSetStage(tab, 'delivery');
+      chatStagePush(tab, 'delivery', CHAT_STAGES.delivery.title + '：' + CHAT_STAGES.delivery.desc);
+      tab.blocks.set(ev.index, { type: 'text', el: chatAddText(tab, tab.group), text: '' });
+    } else if (cb.type === 'thinking') {
+      chatSetStage(tab, 'thinking');
+      chatStagePush(tab, 'thinking', CHAT_STAGES.thinking.title + '：' + CHAT_STAGES.thinking.desc);
+      tab.blocks.set(ev.index, { type: 'thinking', el: chatAddThinking(tab, tab.group), text: '' });
+    } else if (cb.type === 'tool_use') {
+      chatSetStage(tab, 'tool');
+      const entry = chatStageAddTool(tab, cb.name || 'tool');
+      const card = chatAddToolCard(tab, entry.body, cb.name || 'tool', cb.id);
+      tab.blocks.set(ev.index, { type: 'tool', card, entry, name: cb.name || 'tool', acc: '', initial: cb.input });
+    } else {
+      tab.blocks.set(ev.index, { type: 'other' });
+    }
+    return;
+  }
+  if (ev.type === 'content_block_delta') {
+    const blk = tab.blocks.get(ev.index);
+    if (!blk) return;
+    const d = ev.delta || {};
+    if (d.type === 'text_delta' && blk.type === 'text') {
+      blk.text += d.text || '';
+      blk.el.textContent = blk.text;
+      schedulePeekSync(tab, 400);
+      chatScroll(tab);
+    } else if (d.type === 'thinking_delta' && blk.type === 'thinking') {
+      blk.text += d.thinking || '';
+      if (blk.text) blk.el.textContent = blk.text;
+      chatScroll(tab);
+    } else if (d.type === 'input_json_delta' && blk.type === 'tool') {
+      blk.acc += d.partial_json || '';
+    }
+    return;
+  }
+  if (ev.type === 'content_block_stop') {
+    const blk = tab.blocks.get(ev.index);
+    if (!blk) return;
+    if (blk.type === 'text') {
+      blk.el.innerHTML = chatMd(blk.text);
+      schedulePeekSync(tab, 60);
+    } else if (blk.type === 'thinking') {
+      if (!blk.text.trim()) blk.el.remove();
+      else blk.el.textContent = blk.text;
+    } else if (blk.type === 'tool') {
+      const src = blk.acc.trim() ? blk.acc : blk.initial;
+      if (src) chatSetToolInput(blk.card, src);
+      else chatSetToolInput(blk.card, '{}');
+      chatStageUpdateToolDesc(blk.entry, blk.name, src || '');
+    }
+    chatScroll(tab);
+    return;
+  }
+  if (ev.type === 'message_stop') chatScroll(tab);
+}
+
+function handleChatMsg(tab, msg) {
+  if (!msg) return;
+  if (msg.type === 'system') {
+    if (msg.subtype === 'init' && msg.session_id) tab.sessionId = msg.session_id;
+    return;
+  }
+  if (msg.type === 'stream_event') {
+    handleChatStream(tab, msg.event, msg.parent_tool_use_id);
+    return;
+  }
+  if (msg.type === 'user') {
+    if (msg.parent_tool_use_id) return;
+    const c = msg.message && msg.message.content;
+    if (!Array.isArray(c)) return;
+    let gotTool = false;
+    for (const b of c) {
+      if (b.type !== 'tool_result') continue;
+      const card = tab.toolCards.get(b.tool_use_id);
+      if (card) chatAttachToolResult(card, chatResultText(b.content), !!b.is_error);
+      gotTool = true;
+    }
+    if (gotTool) {
+      chatSetStage(tab, 'verify');
+      chatStagePush(tab, 'verify', CHAT_STAGES.verify.title + '：' + CHAT_STAGES.verify.desc);
+    }
+    chatScroll(tab);
+    return;
+  }
+  if (msg.type === 'result') {
+    const wasBusy = tab.busy;
+    tab.busy = false;
+    if (msg.interrupted || tab.interrupting) {
+      tab.interrupting = false;
+      chatSetStage(tab, 'interrupted');
+      chatAddNote(tab, '已中断');
+    } else if (msg.is_error) {
+      chatSetStage(tab, 'error');
+      chatAddNote(tab, '执行出错：' + String(msg.result || msg.subtype || '未知错误').slice(0, 200));
+    } else {
+      chatSetStage(tab, 'done');
+      chatStagePush(tab, 'done', CHAT_STAGES.done.title + '：' + CHAT_STAGES.done.desc);
+      if (wasBusy && msg.usage && typeof msg.usage === 'object') {
+        const u = msg.usage;
+        const total = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
+        chatAddNote(tab, (total / 1000000).toFixed(4) + 'M tokens');
+      }
+    }
+    tab.group = null;
+    tab.blocks.clear();
+    tab.toolCards.clear();
+    markDone(tab);
+    chatScroll(tab);
+  }
+}
+
+ipc.onChatEvent((ev) => {
+  if (!ev) return;
+  const tab = state.tabs.find((t) => t.clientId === ev.id && t.kind === 'chat');
+  if (!tab) return;
+  if (ev.kind === 'msg') handleChatMsg(tab, ev.data);
+  else if (ev.kind === 'stderr') {
+    const text = String(ev.text || '').trim();
+    if (!text) return;
+    tab.stderrText = (tab.stderrText || '') + text;
+    const full = 'claude 报错：' + tab.stderrText.trim().slice(-800);
+    if (tab.stderrNote) tab.stderrNote.textContent = full;
+    else {
+      tab.stderrNote = document.createElement('div');
+      tab.stderrNote.className = 'chat-note';
+      tab.stderrNote.textContent = full;
+      tab.log.appendChild(tab.stderrNote);
+    }
+    chatScroll(tab);
+  }
+  else if (ev.kind === 'exit') {
+    if (tab.busy && !ev.silent) chatAddNote(tab, '会话进程已退出（code ' + ev.code + '）');
+    tab.interrupting = false;
+    chatSetStage(tab, 'interrupted');
+    markDone(tab);
+  } else if (ev.kind === 'interrupted') {
+    tab.interrupting = false;
+    tab.busy = false;
+    markDone(tab);
+    chatSetStage(tab, 'interrupted');
+    chatAddNote(tab, ev.killed ? '已强制停止' : '已中断');
+  } else if (ev.kind === 'error') {
+    chatSetStage(tab, 'error');
+    chatAddNote(tab, '错误：' + ev.message);
+  }
+});

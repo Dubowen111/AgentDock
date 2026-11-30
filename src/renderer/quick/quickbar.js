@@ -228,3 +228,19 @@ export async function loadQuickCommands() {
   state.quick = list;
   renderQuickbar(list);
 }
+
+els.quickbar.addEventListener('dragover', (e) => {
+  if (!quickDrag || e.target !== els.quickbar) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  els.quickbar.classList.add('drop-hot');
+});
+els.quickbar.addEventListener('dragleave', (e) => {
+  if (e.target === els.quickbar) els.quickbar.classList.remove('drop-hot');
+});
+els.quickbar.addEventListener('drop', (e) => {
+  if (!quickDrag || e.target !== els.quickbar) return;
+  e.preventDefault();
+  els.quickbar.classList.remove('drop-hot');
+  dropQuickToTopEnd();
+});
