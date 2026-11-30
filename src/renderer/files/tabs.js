@@ -573,6 +573,15 @@ function mdParseBlocks(text) {
 
 let mdOutlineWidth = 220;
 
+export function getMdOutlineWidth() {
+  return mdOutlineWidth;
+}
+
+export function setMdOutlineWidth(width) {
+  mdOutlineWidth = Math.round(width);
+  document.querySelectorAll('.md-outline').forEach((el) => { el.style.width = mdOutlineWidth + 'px'; });
+}
+
 export async function openMdTab(filePath) {
   const res = await ipc.readFile(filePath);
   if (!res || !res.ok) {
