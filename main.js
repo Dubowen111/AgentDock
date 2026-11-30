@@ -4,22 +4,11 @@ const fs = require('fs');
 const os = require('os');
 const { spawn, execFileSync } = require('child_process');
 const crypto = require('crypto');
+const { CLAUDE_DIR, SKILLS_DIR } = require('./src/main/paths');
+const { migrateUserData, attachmentDir, readSettings, writeSettings } = require('./src/main/services/settings');
+const quickService = require('./src/main/services/quick');
 
-const CLAUDE_DIR = path.join(os.homedir(), '.claude');
-const QUICK_FILE = path.join(__dirname, 'quick-commands.json');
-const SKILLS_DIR = path.join(CLAUDE_DIR, 'skills');
-
-const OLD_DATA_DIR = path.join(app.getPath('appData'), 'my-claude-cli');
-const NEW_DATA_DIR = path.join(app.getPath('appData'), 'inkdesk');
-if (!fs.existsSync(NEW_DATA_DIR) && fs.existsSync(OLD_DATA_DIR)) {
-  try {
-    fs.mkdirSync(NEW_DATA_DIR, { recursive: true });
-    for (const item of ['settings.json', 'attachments', 'model-icons']) {
-      const src = path.join(OLD_DATA_DIR, item);
-      if (fs.existsSync(src)) fs.cpSync(src, path.join(NEW_DATA_DIR, item), { recursive: true });
-    }
-  } catch (err) {}
-}
+migrateUserData();
 
 let mainWindow = null;
 
@@ -120,25 +109,6 @@ function findClaude() {
     }
   }
   return null;
-}
-
-function attachmentDir() {
-  const custom = String((readSettings().shotDir || '')).trim();
-  const dir = custom || path.join(app.getPath('userData'), 'attachments');
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
-}
-
-function settingsFile() {
-  return path.join(app.getPath('userData'), 'settings.json');
-}
-
-function readSettings() {
-  try {
-    return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) || {};
-  } catch (err) {
-    return {};
-  }
 }
 
 let normalBounds = null;
@@ -519,12 +489,6 @@ ipcMain.on('peek:submit', (event, text) => {
 });
 
 ipcMain.handle('settings:load', () => readSettings());
-
-function writeSettings(patch) {
-  const data = Object.assign(readSettings(), patch || {});
-  fs.writeFileSync(settingsFile(), JSON.stringify(data, null, 2));
-  return data;
-}
 
 ipcMain.handle('settings:save', (event, patch) => writeSettings(patch));
 
@@ -1124,30 +1088,9 @@ ipcMain.handle('attach:copy-file', (event, srcPath) => {
   return dest;
 });
 
-ipcMain.handle('quick:load', () => {
-  try {
-    const data = JSON.parse(fs.readFileSync(QUICK_FILE, 'utf8'));
-    if (Array.isArray(data)) return data;
-  } catch (err) {}
-  return [
-    { label: '清空上下文', command: '/clear' },
-    { label: '压缩上下文', command: '/compact' },
-    { label: '切换模型', command: '/model' },
-    { label: '初始化项目', command: '/init' },
-    { label: '查看帮助', command: '/help' }
-  ];
-});
+ipcMain.handle('quick:load', () => quickService.load());
 
-ipcMain.handle('quick:save', (event, list) => {
-  const clean = (Array.isArray(list) ? list : [])
-    .filter((item) => item && String(item.command || '').trim())
-    .map((item) => {
-      const command = String(item.command).trim();
-      return { label: String(item.label || '').trim() || command, command, folder: item.folder === true };
-    });
-  fs.writeFileSync(QUICK_FILE, JSON.stringify(clean, null, 2));
-  return clean;
-});
+ipcMain.handle('quick:save', (event, list) => quickService.save(list));
 
 function readJsonFile(file) {
   try {
