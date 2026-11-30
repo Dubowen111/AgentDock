@@ -6,8 +6,7 @@ import { showToast } from '../core/feedback.js';
 import { buildGreetingPage } from './welcome.js';
 import { peekTitleText, schedulePeekSync, openPeek, closePeek } from './peek.js';
 import { chatRenderHistory } from '../chat/render.js';
-
-export const sessionsHost = { showContextMenu: null, openAsAdmin: null };
+import { showContextMenu } from '../ui/context-menu.js';
 
 export function activeTab() {
   return state.tabs.find((t) => t.clientId === state.activeClientId) || null;
@@ -70,7 +69,7 @@ export function renderTabs() {
     btn.addEventListener('contextmenu', (e) => {
       if (!tab.cwd) return;
       e.preventDefault();
-      sessionsHost.showContextMenu([{ label: '管理员身份打开', run: () => sessionsHost.openAsAdmin(tab.cwd) }], e.clientX, e.clientY);
+      showContextMenu([{ label: '管理员身份打开', run: () => openAsAdmin(tab.cwd) }], e.clientX, e.clientY);
     });
     els.tabs.appendChild(btn);
   }
@@ -214,7 +213,7 @@ export function renderSessionList(container, items, showDir, emptyText) {
     li.addEventListener('click', () => openSessionTab(s));
     li.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      sessionsHost.showContextMenu([{ label: '删除', run: () => deleteSession(s) }], e.clientX, e.clientY);
+      showContextMenu([{ label: '删除', run: () => deleteSession(s) }], e.clientX, e.clientY);
     });
     container.appendChild(li);
   }
@@ -294,4 +293,9 @@ export async function loadHistory() {
   state.sessions = data.sessions || [];
   renderGlobalHistory();
   renderCurrentHistory();
+}
+
+async function openAsAdmin(dir) {
+  const res = await ipc.openAdmin(dir);
+  if (!res || !res.ok) showToast('管理员身份打开失败: ' + ((res && res.error) || '未知错误'));
 }

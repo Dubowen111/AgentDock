@@ -9,15 +9,14 @@ import { chatMd } from './src/renderer/chat/markdown.js';
 import { chatScroll, chatAddNote, chatAddUser, chatAtomMarkup, chatProgressEnsure, chatStagePush, chatStageAddTool, chatStageUpdateToolDesc, chatSetStage, chatAddGroup, chatAddText, chatAddThinking, chatSetToolInput, chatAddToolCard, chatAttachToolResult, chatResultText, chatRenderHistory } from './src/renderer/chat/render.js';
 import { peekTitleText, schedulePeekSync, openPeek, closePeek, schedulePeekClose } from './src/renderer/workspace/peek.js';
 import { buildWelcomePage, buildGreetingPage, fitPoemCard, rotatePoem, refitPoemCards, applyPoemFonts, initPoemFontSelects, syncPoemFontSelects, bindPoemFontSelect } from './src/renderer/workspace/welcome.js';
-import { sessionsHost, activeTab, markDone, clearDone, updateWelcomeVisibility, createChatTab, activateTab, renderCurrentHistory, renderGlobalHistory, loadHistory } from './src/renderer/workspace/sessions.js';
+import { activeTab, markDone, clearDone, updateWelcomeVisibility, createChatTab, activateTab, renderCurrentHistory, renderGlobalHistory, loadHistory } from './src/renderer/workspace/sessions.js';
 import { getPromptText, setPromptText, insertPromptNode, insertPromptTextNode, replacePromptThumb, makePromptThumb, insertText } from './src/renderer/prompt/input.js';
 import { handlePaste, handleDrop } from './src/renderer/prompt/attach.js';
 import { sendPrompt, sendChatText } from './src/renderer/chat/send.js';
 import { hideQuickFolder, resetQuickDrag, dropQuickToTopEnd, renderQuickbar, loadQuickCommands } from './src/renderer/quick/quickbar.js';
 import { renderQuickEditor, collectQuickRows, applyQuickFolderName, saveQuickEditor } from './src/renderer/quick/editor.js';
-
-sessionsHost.showContextMenu = showContextMenu;
-sessionsHost.openAsAdmin = openAsAdmin;
+import { showContextMenu, hideContextMenu } from './src/renderer/ui/context-menu.js';
+import { renderMarkdown } from './src/renderer/files/markdown-view.js';
 
 function handleChatStream(tab, ev, hasParent) {
   if (!ev || hasParent) return;
@@ -659,85 +658,6 @@ els.browseList.addEventListener('click', () => setFavoritesRatio(0.2));
     }
   });
 })();
-
-let skillDetailTimer = null;
-
-function hideSkillDetail() {
-  clearTimeout(skillDetailTimer);
-  skillDetailTimer = null;
-  els.skillDetail.classList.add('hidden');
-}
-
-function showSkillDetail(btn, detail) {
-  clearTimeout(skillDetailTimer);
-  skillDetailTimer = null;
-  els.skillDetail.innerHTML = detail ? renderMarkdown(detail) : '<p>暂无功能详情</p>';
-  els.skillDetail.classList.remove('hidden');
-  els.skillDetail.onmouseenter = () => {
-    clearTimeout(skillDetailTimer);
-    skillDetailTimer = null;
-  };
-  els.skillDetail.onmouseleave = hideSkillDetail;
-  const menu = els.ctxMenu.getBoundingClientRect();
-  const item = btn.getBoundingClientRect();
-  const w = els.skillDetail.offsetWidth;
-  const h = els.skillDetail.offsetHeight;
-  let left = menu.right + 6;
-  if (left + w > window.innerWidth - 4) left = menu.left - w - 6;
-  left = Math.max(4, Math.min(left, window.innerWidth - w - 4));
-  const top = Math.max(4, Math.min(item.top, window.innerHeight - h - 4));
-  els.skillDetail.style.left = left + 'px';
-  els.skillDetail.style.top = top + 'px';
-}
-
-function showContextMenu(items, x, y, up, width, height, className) {
-  hideQuickFolder();
-  hideSkillDetail();
-  els.ctxMenu.className = 'hidden' + (className ? ' ' + className : '');
-  els.ctxMenu.innerHTML = '';
-  els.ctxMenu.style.width = width ? width + 'px' : '';
-  els.ctxMenu.style.height = height ? height + 'px' : '';
-  for (const item of items) {
-    if (item.sep) {
-      const sep = document.createElement('div');
-      sep.className = 'ctx-sep';
-      els.ctxMenu.appendChild(sep);
-      continue;
-    }
-    const btn = document.createElement('button');
-    btn.textContent = item.label;
-    if (item.active) btn.classList.add('active');
-    if (item.desc) {
-      const desc = document.createElement('span');
-      desc.className = 'ctx-desc';
-      desc.textContent = item.desc;
-      btn.appendChild(desc);
-    }
-    if (item.detail !== undefined) {
-      btn.addEventListener('mouseenter', () => showSkillDetail(btn, item.detail));
-      btn.addEventListener('mouseleave', () => {
-        skillDetailTimer = setTimeout(hideSkillDetail, 120);
-      });
-    }
-    btn.addEventListener('click', () => {
-      hideContextMenu();
-      item.run();
-    });
-    els.ctxMenu.appendChild(btn);
-  }
-  els.ctxMenu.classList.remove('hidden');
-  els.ctxMenu.scrollTop = 0;
-  const rect = els.ctxMenu.getBoundingClientRect();
-  const left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 4));
-  const top = up ? Math.max(4, y - rect.height) : Math.max(4, Math.min(y, window.innerHeight - rect.height - 4));
-  els.ctxMenu.style.left = left + 'px';
-  els.ctxMenu.style.top = top + 'px';
-}
-
-function hideContextMenu() {
-  hideSkillDetail();
-  els.ctxMenu.classList.add('hidden');
-}
 
 function folderMenuItems(node) {
   const target = folderDir(node.path);
@@ -1908,128 +1828,6 @@ async function openMdTab(filePath) {
   state.tabs.push(tab);
   activateTab(tab);
   rebuild();
-}
-
-function inlineMd(s) {
-  const codes = [];
-  return escapeHtml(s)
-    .replace(/`([^`]+)`/g, (m, c) => {
-      codes.push('<code>' + c + '</code>');
-      return '\x00' + (codes.length - 1) + '\x00';
-    })
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1">')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank">$1</a>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>')
-    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
-    .replace(/\x00(\d+)\x00/g, (m, i) => codes[+i]);
-}
-
-function renderMdList(items) {
-  const nodes = items.map((s) => {
-    const m = s.match(/^(\s*)(?:([-*+])|(\d+)[.)])\s+(.*)$/);
-    return { indent: m[1].length, ordered: !!m[3], text: m[4] };
-  });
-  const build = (arr) => {
-    const indent = arr[0].indent;
-    let html = arr[0].ordered ? '<ol>' : '<ul>';
-    let i = 0;
-    while (i < arr.length) {
-      if (arr[i].indent < indent) break;
-      html += '<li>' + inlineMd(arr[i].text);
-      i++;
-      if (i < arr.length && arr[i].indent > indent) {
-        const sub = [];
-        while (i < arr.length && arr[i].indent > indent) sub.push(arr[i++]);
-        html += build(sub);
-      }
-      html += '</li>';
-    }
-    return html + (arr[0].ordered ? '</ol>' : '</ul>');
-  };
-  return build(nodes);
-}
-
-function renderMarkdown(text) {
-  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
-  let html = '';
-  let para = [];
-  const flushPara = () => {
-    if (!para.length) return;
-    html += '<p>' + para.map(inlineMd).join('<br>') + '</p>';
-    para = [];
-  };
-  const tableRow = /^\s*\|.*\|\s*$/;
-  const tableSep = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-  const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const fence = line.match(/^\s*```([\w+-]*)\s*$/);
-    if (fence) {
-      flushPara();
-      const buf = [];
-      i++;
-      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) buf.push(lines[i++]);
-      html += '<pre><code>' + escapeHtml(buf.join('\n')) + '</code></pre>';
-      continue;
-    }
-    const head = line.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
-    if (head) {
-      flushPara();
-      const lvl = head[1].length;
-      html += '<h' + lvl + '>' + inlineMd(head[2]) + '</h' + lvl + '>';
-      continue;
-    }
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
-      flushPara();
-      html += '<hr>';
-      continue;
-    }
-    if (/^\s*>\s?/.test(line)) {
-      flushPara();
-      const buf = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
-      i--;
-      html += '<blockquote>' + renderMarkdown(buf.join('\n')) + '</blockquote>';
-      continue;
-    }
-    if (/^\s*[-*+]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
-      flushPara();
-      const items = [];
-      const firstOrdered = /^\s*\d+[.)]\s+/.test(lines[i]);
-      const firstIndent = lines[i].match(/^\s*/)[0].length;
-      while (i < lines.length && (/^\s*[-*+]\s+/.test(lines[i]) || /^\s*\d+[.)]\s+/.test(lines[i]))) {
-        const indent = lines[i].match(/^\s*/)[0].length;
-        if (/^\s*\d+[.)]\s+/.test(lines[i]) !== firstOrdered && indent <= firstIndent) break;
-        items.push(lines[i++]);
-      }
-      i--;
-      html += renderMdList(items);
-      continue;
-    }
-    if (tableRow.test(line) && i + 1 < lines.length && tableSep.test(lines[i + 1])) {
-      flushPara();
-      const rows = [lines[i++], lines[i++]];
-      while (i < lines.length && tableRow.test(lines[i])) rows.push(lines[i++]);
-      i--;
-      let t = '<table><thead><tr>' + cells(rows[0]).map((c) => '<th>' + inlineMd(c) + '</th>').join('') + '</tr></thead><tbody>';
-      for (let r = 2; r < rows.length; r++) t += '<tr>' + cells(rows[r]).map((c) => '<td>' + inlineMd(c) + '</td>').join('') + '</tr>';
-      html += t + '</tbody></table>';
-      continue;
-    }
-    if (!line.trim()) {
-      flushPara();
-      continue;
-    }
-    para.push(line.trim());
-  }
-  flushPara();
-  return html;
-}
-
-async function openAsAdmin(dir) {
-  const res = await ipc.openAdmin(dir);
-  if (!res || !res.ok) showToast('管理员身份打开失败: ' + ((res && res.error) || '未知错误'));
 }
 
 async function refreshBrowseDir(dir) {
