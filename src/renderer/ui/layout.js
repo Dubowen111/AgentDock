@@ -77,22 +77,6 @@ export function applyFontScale(percent) {
   document.documentElement.style.setProperty('--font-scale', String(scale));
 }
 
-function applyRangesToLayout() {
-  if (!layout.ready) return;
-  const view = computeLayoutView();
-  const browse = state.ranges.browseWidth;
-  const history = state.ranges.historyWidth;
-  const current = state.ranges.currentHeight;
-  const H = layoutHeight();
-  layout.histLeft = clampWidth(view.histLeft, browse.min, browse.max);
-  const strip = clampWidth(view.chatLeft - view.histLeft, history.min, history.max);
-  layout.chatLeft = layout.histLeft + strip;
-  const h3 = clampWidth(H - view.histSplit, current.min, current.max);
-  layout.histSplit = H - h3;
-  layout.chatSplit = view.chatSplit;
-  applyLayoutVars();
-}
-
 export function applyLayoutVars() {
   const view = computeLayoutView();
   layoutView.histLeft = view.histLeft;

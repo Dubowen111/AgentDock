@@ -1,7 +1,16 @@
 import process from 'node:process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const port = process.env.CDP_PORT || process.argv[2] || '9333';
 const base = `http://127.0.0.1:${port}`;
+const settingsPath = process.env.APPDATA ? `${process.env.APPDATA}\\inkdesk\\settings.json` : null;
+let settingsBefore = null;
+try {
+  if (settingsPath) settingsBefore = fs.readFileSync(settingsPath);
+} catch (err) {
+  settingsBefore = null;
+}
 
 const list = await (await fetch(base + '/json/list')).json();
 const page = list.find((p) => p.type === 'page' && /index\.html/.test(p.url));
@@ -233,6 +242,143 @@ const drag = await js(`(async () => {
 push('拖拽分栏', drag && drag.changed, drag);
 push('拖拽结果持久化', drag && drag.persisted, drag);
 push('拖拽后还原', drag && drag.restored && drag.restoredSaved && Math.abs(drag.after - drag.before) <= 1, drag);
+
+const cmdHint = await js(`(async () => {
+  const p = document.getElementById('prompt');
+  const hint = document.getElementById('cmd-hint');
+  const set = (value) => {
+    p.focus();
+    p.textContent = value;
+    p.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  set('/h');
+  await new Promise((r) => setTimeout(r, 150));
+  const rows = [...hint.querySelectorAll('.cmd-hint-row .cmd-name')].map((n) => n.textContent);
+  const visible = !hint.classList.contains('hidden') && rows.length > 0;
+  p.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await new Promise((r) => setTimeout(r, 150));
+  const picked = p.textContent;
+  const closed = hint.classList.contains('hidden');
+  set('');
+  return { visible, rows, picked, closed, cleared: p.textContent === '' };
+})()`);
+push('命令提示', cmdHint && cmdHint.visible && cmdHint.rows.length > 0 && /^\/\S+ $/.test(cmdHint.picked) && cmdHint.closed && cmdHint.cleared, cmdHint);
+
+const quickBarDrag = await js(`(() => {
+  const bar = document.getElementById('quickbar');
+  const btn = [...bar.querySelectorAll('button.quick')].find((b) => b.draggable && b.id !== 'quick-folder');
+  if (!btn) return { ok: false, why: 'no quick button' };
+  const dt = new DataTransfer();
+  btn.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  bar.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  const hot = bar.classList.contains('drop-hot');
+  btn.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  return { ok: hot && !bar.classList.contains('drop-hot'), hot };
+})()`);
+push('快捷栏整条拖拽', quickBarDrag && quickBarDrag.ok, quickBarDrag);
+
+const ctxMenu = await js(`(async () => {
+  const item = document.querySelector('#current-history .session-item') || document.querySelector('.session-item');
+  if (!item) return { skip: true };
+  item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 240, clientY: 200 }));
+  await new Promise((r) => setTimeout(r, 100));
+  const menu = document.getElementById('ctx-menu');
+  const open = !menu.classList.contains('hidden');
+  const items = menu.querySelectorAll('button').length;
+  document.body.click();
+  await new Promise((r) => setTimeout(r, 100));
+  return { open, items, closed: menu.classList.contains('hidden') };
+})()`);
+push('右键菜单', ctxMenu && (ctxMenu.skip || (ctxMenu.open && ctxMenu.items > 0 && ctxMenu.closed)), ctxMenu);
+
+const pasteText = await js(`(async () => {
+  const p = document.getElementById('prompt');
+  p.focus();
+  p.textContent = '';
+  const dt = new DataTransfer();
+  dt.setData('text/plain', '粘贴测试abc');
+  const ev = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt });
+  p.dispatchEvent(ev);
+  await new Promise((r) => setTimeout(r, 200));
+  const text = p.innerText;
+  p.textContent = '';
+  return { text, prevented: ev.defaultPrevented };
+})()`);
+push('粘贴文本', pasteText && pasteText.text.includes('粘贴测试abc') && pasteText.prevented, pasteText);
+
+const repoDir = process.cwd();
+const treePaths = {
+  drive: repoDir.slice(0, 3),
+  drivePrefix: repoDir.slice(0, 3),
+  parent: path.dirname(repoDir),
+  repo: repoDir,
+  image: repoDir + '\\app-icon.svg',
+  scripts: repoDir + '\\scripts',
+  md: repoDir + '\\scripts\\ui-smoke-fixture.md'
+};
+const fileTabs = await js(`(async () => {
+  const P = ${JSON.stringify(treePaths)};
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const rows = () => [...document.querySelectorAll('#browse-list button.browse-item')];
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const has = (title) => rows().some((b) => same(b.title, title));
+  const click = async (title, type) => {
+    const b = rows().find((x) => same(x.title, title));
+    if (!b) return false;
+    b.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    await sleep(700);
+    return true;
+  };
+  const closeTabs = async () => {
+    document.querySelectorAll('#tabs .tab-close').forEach((c) => c.click());
+    await sleep(500);
+  };
+  const driveExpanded = () => rows().some((b) => !same(b.title, P.drive) && b.title.toLowerCase().startsWith(P.drivePrefix.toLowerCase()));
+  if (!has(P.repo) && !driveExpanded()) await click(P.drive, 'click');
+  if (!has(P.repo)) await click(P.parent, 'click');
+  if (!has(P.image)) await click(P.repo, 'click');
+  const imageClicked = await click(P.image, 'dblclick');
+  const pane = document.querySelector('.file-pane');
+  const image = { clicked: imageClicked, pane: !!pane, img: !!(pane && pane.querySelector('.file-img')) };
+  await closeTabs();
+  if (!has(P.md)) await click(P.scripts, 'click');
+  const mdClicked = await click(P.md, 'dblclick');
+  const mdPane = document.querySelector('.file-pane');
+  const mdView = mdPane && mdPane.querySelector('.file-md');
+  const md = { clicked: mdClicked, pane: !!mdPane, md: !!mdView, text: !!(mdView && mdView.textContent.includes('UI 冒烟测试')) };
+  await closeTabs();
+  return { image, md };
+})()`);
+push('图片文件页', fileTabs && fileTabs.image.clicked && fileTabs.image.pane && fileTabs.image.img, fileTabs && fileTabs.image);
+push('Markdown 文件页', fileTabs && fileTabs.md.clicked && fileTabs.md.pane && fileTabs.md.md && fileTabs.md.text, fileTabs && fileTabs.md);
+
+const appearanceSave = await js(`(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.getElementById('settings-btn').click();
+  await sleep(300);
+  document.querySelector('.settings-tab[data-tab="appearance"]').click();
+  await sleep(300);
+  const rows = document.querySelectorAll('#appearance-list .appearance-row').length;
+  document.getElementById('appearance-save').click();
+  await sleep(800);
+  const status = document.getElementById('appearance-status');
+  const result = { rows, status: status.textContent, dirty: status.classList.contains('dirty') };
+  document.getElementById('settings-close').click();
+  return result;
+})()`);
+push('外观保存', appearanceSave && appearanceSave.rows > 100 && !appearanceSave.dirty, appearanceSave);
+
+let settingsRestored = true;
+if (settingsPath && settingsBefore) {
+  try {
+    fs.writeFileSync(settingsPath, settingsBefore);
+    settingsRestored = fs.readFileSync(settingsPath).equals(settingsBefore);
+  } catch (err) {
+    settingsRestored = false;
+  }
+}
+push('设置文件还原', settingsRestored, { path: settingsPath });
 
 const cleanup = await js(`(() => {
   let guard = 20;
