@@ -151,6 +151,7 @@
           <button class="settings-tab" data-tab="perf">性能</button>
           <button class="settings-tab" data-tab="appearance">个性化外观</button>
           <button class="settings-tab" data-tab="path">文件路径</button>
+          <button class="settings-tab" data-tab="log">诊断日志</button>
         </div>
         <button id="settings-close" title="关闭">×</button>
       </div>
@@ -412,6 +413,15 @@
             <input id="shot-dir" type="text" spellcheck="false" placeholder="截图临时存放路径（留空使用默认目录）" />
             <button id="shot-dir-pick">选择目录</button>
             <button id="shot-dir-save">保存</button>
+          </div>
+        </div>
+        <div id="settings-log" class="settings-page hidden">
+          <div class="settings-hint">诊断日志记录操作和逐帧界面位置，用于定位闪动、错位类问题。输入文字会以明文写入本机日志目录，不会上传。开发结束后按 docs/usage-logging.md 移除。</div>
+          <label class="radio-row"><input type="checkbox" id="logging-enabled" /> 启用诊断日志</label>
+          <div class="settings-hint" id="logging-status"></div>
+          <div class="settings-actions">
+            <button id="logging-open">打开日志文件夹</button>
+            <button id="logging-clear">清空日志</button>
           </div>
         </div>
       </div>

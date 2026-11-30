@@ -8,6 +8,7 @@ import { insertText } from '../prompt/input.js';
 import { renderQuickEditor } from '../quick/editor.js';
 import { ensureAppearanceBuilt, renderAppearanceValues, renderAppearanceSchemes, filterAppearance } from './appearance.js';
 import { fillSizeInputs } from './layout.js';
+import { refreshLogPanel } from '../core/diag/settings-panel.js';
 
 export function switchSettingsTab(tab) {
   for (const btn of els.settingsTabs.querySelectorAll('.settings-tab')) {
@@ -18,6 +19,7 @@ export function switchSettingsTab(tab) {
   els.settingsPerf.classList.toggle('hidden', tab !== 'perf');
   els.settingsAppearance.classList.toggle('hidden', tab !== 'appearance');
   els.settingsPath.classList.toggle('hidden', tab !== 'path');
+  document.getElementById('settings-log').classList.toggle('hidden', tab !== 'log');
   if (tab === 'quick') {
     els.quickFolderName.value = state.quickFolderName;
     renderQuickEditor(state.quick || []);
@@ -32,6 +34,7 @@ export function switchSettingsTab(tab) {
     filterAppearance();
   }
   if (tab === 'path') els.shotDir.value = state.shotDir || '';
+  if (tab === 'log') refreshLogPanel();
 }
 
 export function showSettings() {

@@ -307,6 +307,20 @@ const pasteText = await js(`(async () => {
 })()`);
 push('粘贴文本', pasteText && pasteText.text.includes('粘贴测试abc') && pasteText.prevented, pasteText);
 
+const diagLog = await js(`(async () => {
+  const before = await window.api.logInfo();
+  const p = document.getElementById('prompt');
+  p.focus();
+  document.execCommand('insertText', false, '日志检查');
+  await new Promise((r) => setTimeout(r, 400));
+  document.getElementById('clear-btn').click();
+  await new Promise((r) => setTimeout(r, 1500));
+  const after = await window.api.logInfo();
+  p.textContent = '';
+  return { file: after.file, before: before ? before.bytes : 0, after: after.bytes, degraded: after.degraded };
+})()`);
+push('诊断日志写入', diagLog && diagLog.after > 0 && diagLog.after > diagLog.before, diagLog);
+
 const repoDir = process.cwd();
 const treePaths = {
   drive: repoDir.slice(0, 3),

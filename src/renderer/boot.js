@@ -18,6 +18,7 @@ import { normalizeTheme, normalizePoemFonts, filterAppearance, switchAppearanceS
 import { showSettings, hideSettings, switchSettingsTab, showModelMenu, showSkillMenu, refreshModelChip, loadModels } from './ui/settings.js';
 import { initLayout, applyUiSizes, applyFontScale } from './ui/layout.js';
 import { handleCmdHintKey, hideCmdHint, refreshCmdHint } from './ui/cmd-hint.js';
+import { initDiagnostics } from './core/diag/hooks.js';
 import './chat/stream.js';
 
 function applyCompact() {
@@ -303,6 +304,7 @@ document.addEventListener('keydown', (e) => {
 
 (async function init() {
   const settings = await ipc.loadSettings();
+  initDiagnostics(settings);
   state.ranges = mergeRanges(settings.layoutRanges);
   state.uiSizes = mergeUiSizes(settings.uiSizes);
   applyUiSizes(state.uiSizes);

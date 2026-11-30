@@ -3,8 +3,10 @@ const { migrateUserData, readSettings } = require('./services/settings');
 const { createWindow } = require('./windows/main-window');
 const chat = require('./services/chat');
 const { register } = require('./ipc');
+const diagLog = require('./diag-log');
 
 migrateUserData();
+diagLog.init();
 
 try {
   if (readSettings().lowMemory !== false) {
