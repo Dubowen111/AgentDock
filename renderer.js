@@ -1,246 +1,13 @@
-const ipc = window.api;
-
-const els = {
-  tabs: document.getElementById('tabs'),
-  newTab: document.getElementById('new-tab'),
-  terminals: document.getElementById('terminals'),
-  composer: document.getElementById('composer'),
-  prompt: document.getElementById('prompt'),
-  send: document.getElementById('send'),
-  quickbar: document.getElementById('quickbar'),
-  quickFolderMenu: document.getElementById('quick-folder-menu'),
-  skillBtn: document.getElementById('skill-btn'),
-  modelChip: document.getElementById('model-chip'),
-  modelChipName: document.getElementById('model-chip-name'),
-  defaultModelSelect: document.getElementById('default-model-select'),
-  defaultModelLabel: document.getElementById('default-model-label'),
-  effortSelect: document.getElementById('effort-select'),
-  peekPanel: document.getElementById('peek-panel'),
-  peekBody: document.getElementById('peek-body'),
-  peekTitle: document.getElementById('peek-title'),
-  cmdHint: document.getElementById('cmd-hint'),
-  resizerPrompt: document.getElementById('resizer-prompt'),
-  globalHistory: document.getElementById('global-history'),
-  currentHistory: document.getElementById('current-history'),
-  currentCwd: document.getElementById('current-cwd'),
-  refresh: document.getElementById('refresh-history'),
-  globalCount: document.getElementById('global-count'),
-  currentCount: document.getElementById('current-count'),
-  globalSearch: document.getElementById('global-search'),
-  currentSearch: document.getElementById('current-search'),
-  browsePath: document.getElementById('browse-path'),
-  browseList: document.getElementById('browse-list'),
-  favorites: document.getElementById('favorites'),
-  favList: document.getElementById('fav-list'),
-  resizerFavorites: document.getElementById('resizer-favorites'),
-  ctxMenu: document.getElementById('ctx-menu'),
-  skillDetail: document.getElementById('skill-detail'),
-  browseCol: document.getElementById('browse-col'),
-  historyCol: document.getElementById('history-col'),
-  resizerBrowse: document.getElementById('resizer-browse'),
-  resizerHistory: document.getElementById('resizer-history'),
-  currentHistory: document.getElementById('current-history'),
-  resizerCurrent: document.getElementById('resizer-current'),
-  clearBtn: document.getElementById('clear-btn'),
-  settingsBtn: document.getElementById('settings-btn'),
-  settingsModal: document.getElementById('settings-modal'),
-  settingsClose: document.getElementById('settings-close'),
-  settingsTabs: document.getElementById('settings-tabs'),
-  modelList: document.getElementById('model-list'),
-  modelAddName: document.getElementById('model-add-name'),
-  modelAdd: document.getElementById('model-add'),
-  quickRows: document.getElementById('quick-rows'),
-  quickFolderName: document.getElementById('quick-folder-name'),
-  quickLabel: document.getElementById('quick-label'),
-  quickCommand: document.getElementById('quick-command'),
-  quickAdd: document.getElementById('quick-add'),
-  quickSave: document.getElementById('quick-save'),
-  welcomePane: null,
-  peekWidth: document.getElementById('peek-width'),
-  peekHeight: document.getElementById('peek-height'),
-  fontScale: document.getElementById('font-scale'),
-  settingsPerf: document.getElementById('settings-perf'),
-  lowMemory: document.getElementById('low-memory'),
-  perfSave: document.getElementById('perf-save'),
-  settingsPath: document.getElementById('settings-path'),
-  shotDir: document.getElementById('shot-dir'),
-  shotDirPick: document.getElementById('shot-dir-pick'),
-  shotDirSave: document.getElementById('shot-dir-save'),
-  rangeBrowseMin: document.getElementById('range-browse-min'),
-  rangeBrowseMax: document.getElementById('range-browse-max'),
-  rangeHistoryMin: document.getElementById('range-history-min'),
-  rangeHistoryMax: document.getElementById('range-history-max'),
-  rangeCurrentMin: document.getElementById('range-current-min'),
-  rangeCurrentMax: document.getElementById('range-current-max'),
-  rangeCompactMin: document.getElementById('range-compact-min'),
-  rangeCompactMax: document.getElementById('range-compact-max'),
-  uiHistLeft: document.getElementById('ui-hist-left'),
-  uiHistoryWidth: document.getElementById('ui-history-width'),
-  uiCurrentHeight: document.getElementById('ui-current-height'),
-  uiInputHeight: document.getElementById('ui-input-height'),
-  uiMdOutline: document.getElementById('ui-md-outline'),
-  uiFavRatio: document.getElementById('ui-fav-ratio'),
-  uiColHead: document.getElementById('ui-col-head'),
-  uiColResizer: document.getElementById('ui-col-resizer'),
-  uiRowResizer: document.getElementById('ui-row-resizer'),
-  uiScrollbar: document.getElementById('ui-scrollbar'),
-  uiScrollbarRadius: document.getElementById('ui-scrollbar-radius'),
-  uiListPadLeft: document.getElementById('ui-list-pad-left'),
-  uiListPadRight: document.getElementById('ui-list-pad-right'),
-  uiListPadTop: document.getElementById('ui-list-pad-top'),
-  uiListPadBottom: document.getElementById('ui-list-pad-bottom'),
-  uiCardPadX: document.getElementById('ui-card-pad-x'),
-  uiCardPadY: document.getElementById('ui-card-pad-y'),
-  uiCardGap: document.getElementById('ui-card-gap'),
-  uiIconGap: document.getElementById('ui-icon-gap'),
-  uiSkillMenuW: document.getElementById('ui-skill-menu-w'),
-  uiSkillMenuH: document.getElementById('ui-skill-menu-h'),
-  uiSkillDetailW: document.getElementById('ui-skill-detail-w'),
-  uiSkillDetailH: document.getElementById('ui-skill-detail-h'),
-  poemFontTag: document.getElementById('poem-font-tag'),
-  poemFontQuote: document.getElementById('poem-font-quote'),
-  poemFontTitle: document.getElementById('poem-font-title'),
-  collapseBtn: document.getElementById('collapse-btn'),
-  titlebar: document.getElementById('titlebar'),
-  winMin: document.getElementById('win-min'),
-  winMax: document.getElementById('win-max'),
-  winClose: document.getElementById('win-close'),
-  toast: document.getElementById('toast'),
-  settingsAppearance: document.getElementById('settings-appearance'),
-  appearanceSearch: document.getElementById('appearance-search'),
-  appearanceScheme: document.getElementById('appearance-scheme'),
-  appearanceSchemeName: document.getElementById('appearance-scheme-name'),
-  appearanceSchemeSave: document.getElementById('appearance-scheme-save'),
-  appearanceSchemeDel: document.getElementById('appearance-scheme-del'),
-  appearanceExport: document.getElementById('appearance-export'),
-  appearanceImport: document.getElementById('appearance-import'),
-  appearanceImportFile: document.getElementById('appearance-import-file'),
-  appearanceReset: document.getElementById('appearance-reset'),
-  appearanceList: document.getElementById('appearance-list'),
-  appearanceSave: document.getElementById('appearance-save'),
-  appearanceStatus: document.getElementById('appearance-status')
-};
-
-const state = {
-  tabs: [],
-  activeClientId: null,
-  cwd: '',
-  seq: 0,
-  browsePath: '',
-  selectedPath: '',
-  browseEditing: false,
-  browseTree: [],
-  favorites: [],
-  favTree: [],
-  picked: null,
-  currentTarget: '',
-  quick: [],
-  quickFolderName: '快捷指令夹',
-  compactSide: 'right',
-  collapsed: false,
-  modelNames: {},
-  modelIcons: {},
-  activeModelName: '',
-  poems: [],
-  poemIndex: 0,
-  sessions: [],
-  fontScale: 1,
-  peekWidth: 0,
-  peekHeight: 0,
-  lowMemory: true,
-  peek: { tab: null, mounted: null, open: false },
-  ranges: {
-    browseWidth: { min: 160, max: 480 },
-    historyWidth: { min: 200, max: 560 },
-    currentHeight: { min: 80, max: 600 },
-    compactWidth: { min: 1, max: 600 }
-  },
-  uiSizes: {},
-  theme: { tokens: {}, schemes: {}, active: '' }
-};
-
-const RANGE_KEYS = ['browseWidth', 'historyWidth', 'currentHeight', 'compactWidth'];
-
-const UI_SIZE_KEYS = ['colResizer', 'rowResizer', 'scrollbar', 'scrollbarRadius', 'listPadLeft', 'listPadRight', 'listPadTop', 'listPadBottom', 'cardPadX', 'cardPadY', 'cardGap', 'iconGap', 'colHead', 'skillMenuWidth', 'skillMenuHeight', 'skillDetailWidth', 'skillDetailHeight'];
-
-const DEFAULT_UI_SIZES = {
-  colResizer: 6,
-  rowResizer: 6,
-  scrollbar: 8,
-  scrollbarRadius: 4,
-  listPadLeft: 6,
-  listPadRight: 2,
-  listPadTop: 6,
-  listPadBottom: 6,
-  cardPadX: 6,
-  cardPadY: 8,
-  cardGap: 4,
-  iconGap: 9,
-  colHead: 36,
-  skillMenuWidth: 340,
-  skillMenuHeight: 320,
-  skillDetailWidth: 380,
-  skillDetailHeight: 300
-};
-
-function mergeUiSizes(input) {
-  const next = {};
-  for (const key of UI_SIZE_KEYS) {
-    const n = Number(input && input[key]);
-    next[key] = Number.isFinite(n) && n > 0 ? n : DEFAULT_UI_SIZES[key];
-  }
-  return next;
-}
-
-function normalizeRange(key, min, max) {
-  const cur = state.ranges[key];
-  let a = Math.round(Number(min));
-  let b = Math.round(Number(max));
-  if (!Number.isFinite(a) || a <= 0) a = cur.min;
-  if (!Number.isFinite(b) || b <= 0) b = cur.max;
-  if (b < a) b = a;
-  return { min: a, max: b };
-}
-
-function mergeRanges(input) {
-  const next = {};
-  for (const key of RANGE_KEYS) {
-    if (input && input[key]) {
-      next[key] = normalizeRange(key, input[key].min, input[key].max);
-    } else {
-      next[key] = { min: state.ranges[key].min, max: state.ranges[key].max };
-    }
-  }
-  return next;
-}
-
-function modelIconSrc(name) {
-  const n = String(name || '');
-  const mapped = state.modelIcons && state.modelIcons[n];
-  if (mapped) {
-    if (/^[a-zA-Z]:[\\/]/.test(mapped) || mapped.startsWith('/')) {
-      return 'file:///' + encodeURI(mapped.replace(/\\/g, '/'));
-    }
-    return mapped;
-  }
-  return 'app-icon.svg';
-}
-
-function baseName(p) {
-  if (!p) return '聊天';
-  const parts = p.replace(/[\\/]+$/, '').split(/[\\/]/);
-  return parts[parts.length - 1] || p;
-}
+import { ipc } from './src/renderer/core/ipc.js';
+import { els } from './src/renderer/core/els.js';
+import { state } from './src/renderer/core/state.js';
+import { RANGE_KEYS, DEFAULT_UI_SIZES, CHAT_STAGES, BUILTIN_POEM_FONTS, FAV_MIN_HEIGHT, FAV_MIN_LIST, MD_KEYS, BUILTIN_COMMANDS } from './src/renderer/core/constants.js';
+import { mergeUiSizes, mergeRanges, modelIconSrc, baseName, toChineseYear, fmtSessionTime, pathKey, isDrive, folderDir, projectKeyOf, isImagePath, fileUrl, escapeHtml, clampWidth } from './src/renderer/core/format.js';
+import { showToast } from './src/renderer/core/feedback.js';
+import { layout, layoutView, layoutWidth, layoutHeight, minChatWidth, computeLayoutView } from './src/renderer/core/layout-metrics.js';
 
 function activeTab() {
   return state.tabs.find((t) => t.clientId === state.activeClientId) || null;
-}
-
-function showToast(msg) {
-  els.toast.textContent = msg;
-  els.toast.classList.remove('hidden');
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => els.toast.classList.add('hidden'), 2200);
 }
 
 function markDone(tab) {
@@ -534,16 +301,6 @@ function chatAtomMarkup() {
     '<span class="chat-atom-nucleus"></span>' +
     '</span>';
 }
-
-const CHAT_STAGES = {
-  thinking: { title: '思考中 Thinking', desc: '理解用户需求' },
-  tool: { title: '调用工具 Tool Call', desc: '执行工具调用' },
-  verify: { title: '检验中 Verification', desc: '核验工具返回结果' },
-  delivery: { title: '交付中 Delivery', desc: '整理并输出回复' },
-  done: { title: '已完成！', desc: '本轮回复完成' },
-  error: { title: '执行出错', desc: '' },
-  interrupted: { title: '已中断', desc: '' }
-};
 
 function chatProgressEnsure(tab) {
   if (tab.progress) return tab.progress;
@@ -1004,10 +761,6 @@ async function sendChatText(tab, text) {
   if (res.sessionId) tab.sessionId = res.sessionId;
 }
 
-function toChineseYear(str) {
-  const numMap = { '0': '〇', '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六', '7': '七', '8': '八', '9': '九' };
-  return String(str).replace(/\d/g, (m) => numMap[m]);
-}
 
 function buildWelcomePage(log) {
   const empty = document.createElement('div');
@@ -1144,13 +897,6 @@ function applyPoemFonts() {
   style.setProperty('--poem-title-font', list(f.title));
 }
 
-const BUILTIN_POEM_FONTS = [
-  ['MaShanZheng', '内置 · 马善政毛笔'],
-  ['ZhiMangXing', '内置 · 志莽行书'],
-  ['LiuJianMaoCao', '内置 · 刘建毛草'],
-  ['LongCang', '内置 · 龙藏体']
-];
-
 async function initPoemFontSelects() {
   const fonts = await ipc.listPoemFonts();
   const options = ['<option value="">默认（楷体）</option>']
@@ -1239,16 +985,6 @@ function closeTab(tab) {
   } else {
     renderTabs();
   }
-}
-
-const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
-
-function isImagePath(p) {
-  return IMAGE_EXTS.test(String(p || ''));
-}
-
-function fileUrl(p) {
-  return 'file:///' + encodeURI(String(p).replace(/\\/g, '/'));
 }
 
 function getPromptText() {
@@ -1370,21 +1106,6 @@ async function sendPrompt() {
   await sendChatPrompt(tab);
 }
 
-function projectKeyOf(cwd) {
-  return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
-}
-
-function fmtSessionTime(ms) {
-  const d = new Date(ms);
-  const diff = (Date.now() - ms) / 1000;
-  const pad = (n) => (n < 10 ? '0' + n : String(n));
-  if (diff < 60) return '刚刚';
-  if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return '今天 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-}
-
 function renderSessionList(container, items, showDir, emptyText) {
   container.innerHTML = '';
   if (!items.length) {
@@ -1461,10 +1182,6 @@ async function openSessionTab(s) {
 
 function clearPickedPath() {
   state.picked = null;
-}
-
-function pathKey(p) {
-  return String(p || '').toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '');
 }
 
 function renderCurrentHistory() {
@@ -1552,14 +1269,6 @@ async function refreshAllPanels() {
   showToast('已刷新');
 }
 
-
-function isDrive(p) {
-  return /^[A-Za-z]:\\?$/.test(p);
-}
-
-function folderDir(p) {
-  return isDrive(p) ? p.replace(/\\?$/, '\\') : p;
-}
 
 function browseNode(name, dirPath, isFile) {
   return { name, path: dirPath, children: null, expanded: false, isFile: !!isFile };
@@ -1923,8 +1632,6 @@ function removeFavorite(dir) {
   renderFavorites();
 }
 
-const FAV_MIN_HEIGHT = 30;
-const FAV_MIN_LIST = 60;
 let favRatio = 0.2;
 
 function favoritesPairHeight() {
@@ -2694,23 +2401,6 @@ async function openFileTab(filePath) {
   if (annoView) tab.anno = annoView;
 }
 
-const MD_KEYS = [
-  ['Ctrl+1 ~ Ctrl+6', '设置 1~6 级标题（再按一次取消）'],
-  ['Ctrl+0', '清除标题，恢复正文'],
-  ['Ctrl+B', '加粗 **文字**'],
-  ['Ctrl+I', '斜体 *文字*'],
-  ['Ctrl+Shift+X', '删除线 ~~文字~~'],
-  ['Ctrl+Shift+`', '行内代码 `代码`'],
-  ['Ctrl+Shift+K', '代码块'],
-  ['Ctrl+K', '链接 [文字](地址)'],
-  ['Ctrl+Shift+I', '图片 ![描述](路径)'],
-  ['Ctrl+Shift+Q', '引用块'],
-  ['Ctrl+L', '无序列表'],
-  ['Ctrl+Shift+O', '有序列表'],
-  ['Ctrl+Shift+-', '分隔线'],
-  ['Ctrl+S', '保存']
-];
-
 let mdKeysMask = null;
 
 function hideMdKeys() {
@@ -3266,10 +2956,6 @@ async function openMdTab(filePath) {
   state.tabs.push(tab);
   activateTab(tab);
   rebuild();
-}
-
-function escapeHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function inlineMd(s) {
@@ -4847,28 +4533,6 @@ els.prompt.addEventListener('input', () => {
   const txt = getPromptText();
   if (!txt.trim() && !els.prompt.querySelector('.prompt-thumb') && els.prompt.innerHTML) els.prompt.innerHTML = '';
 });
-const BUILTIN_COMMANDS = [
-  ['/clear', '清空上下文，开始全新对话'],
-  ['/compact', '压缩上下文，释放对话占用'],
-  ['/model', '切换大模型'],
-  ['/init', '初始化项目，生成 CLAUDE.md'],
-  ['/help', '查看帮助与命令说明'],
-  ['/config', '打开设置面板'],
-  ['/review', '审查当前代码变更'],
-  ['/memory', '查看与编辑记忆文件'],
-  ['/agents', '管理子代理'],
-  ['/mcp', '管理 MCP 服务器'],
-  ['/permissions', '管理工具权限'],
-  ['/resume', '恢复之前的会话'],
-  ['/export', '导出对话记录'],
-  ['/cost', '查看本次会话用量与费用'],
-  ['/doctor', '检查安装健康状态'],
-  ['/status', '查看账户与版本状态'],
-  ['/vim', '切换 vim 输入模式'],
-  ['/login', '登录账户'],
-  ['/logout', '退出账户'],
-  ['/bug', '提交问题报告']
-];
 let cmdHintIndex = -1;
 function cmdHintList() {
   const map = new Map();
@@ -4949,58 +4613,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-
-function clampWidth(value, min, max) {
-  const n = parseFloat(value) || 0;
-  return Math.min(max, Math.max(min, n));
-}
-
-const appEl = document.getElementById('app');
-
-const layout = {
-  histLeft: 260,
-  chatLeft: 600,
-  histSplit: 0,
-  chatSplit: 0,
-  ready: false
-};
-
-function layoutWidth() {
-  return appEl.clientWidth || window.innerWidth || 1;
-}
-
-function layoutHeight() {
-  return appEl.clientHeight || window.innerHeight || 1;
-}
-
-function minChatWidth() {
-  return Math.min(360, Math.max(240, Math.round(layoutWidth() * 0.3)));
-}
-
-const layoutView = {
-  histLeft: 260,
-  chatLeft: 600,
-  histSplit: 0,
-  chatSplit: 0
-};
-
-function computeLayoutView() {
-  const W = layoutWidth();
-  const H = layoutHeight();
-  const minChat = minChatWidth();
-  const view = {
-    histLeft: layout.histLeft,
-    chatLeft: layout.chatLeft,
-    histSplit: layout.histSplit,
-    chatSplit: layout.chatSplit
-  };
-  view.chatLeft = clampWidth(view.chatLeft, 280, Math.max(280, W - minChat));
-  view.histLeft = clampWidth(view.histLeft, 120, Math.max(120, view.chatLeft - 140));
-  view.chatLeft = Math.max(view.chatLeft, Math.min(view.histLeft + 140, W));
-  view.histSplit = clampWidth(view.histSplit, 90, Math.max(90, H - 90));
-  view.chatSplit = clampWidth(view.chatSplit, 90, Math.max(90, H - 120));
-  return view;
-}
 
 function applyLayoutVars() {
   const view = computeLayoutView();
