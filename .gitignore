@@ -1,0 +1,6 @@
+node_modules/
+dist/
+Claude临时文件/
+执行时备份库/
+$null
+*.log

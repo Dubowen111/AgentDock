@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude 聊天 PoC</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="sidebar">
+  <div class="side-head">
+    <span class="side-title">对话</span>
+    <button id="new-chat" title="新建对话">＋</button>
+  </div>
+  <div class="side-project">C:\MY_Code\MyClaudeCli</div>
+  <div id="session-list"></div>
+</aside>
+<main id="main">
+  <header id="chat-head">
+    <div id="chat-title">新对话</div>
+    <div id="chat-meta">
+      <span id="model-badge">-</span>
+      <span id="cost-badge"></span>
+    </div>
+  </header>
+  <div id="chat"></div>
+  <div id="composer">
+    <div class="composer-box">
+      <textarea id="input" rows="3" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+      <div class="composer-actions">
+        <span class="hint">Claude Code 引擎 · 流式输出</span>
+        <button id="stop" disabled>停止</button>
+        <button id="send">发送</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Inkdesk</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="titlebar">
+    <img id="app-icon" src="app-icon.svg" alt="" />
+    <div id="titlebar-title">Inkdesk</div>
+    <div id="win-controls">
+      <button id="win-min" title="最小化" aria-label="最小化">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+          <path d="M3 8h10"></path>
+        </svg>
+      </button>
+      <button id="win-max" title="全屏" aria-label="全屏">
+        <svg class="ico-max" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+          <rect x="2.5" y="2.5" width="11" height="11" rx="1"></rect>
+        </svg>
+        <svg class="ico-restore" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+          <rect x="2.5" y="4.5" width="9" height="9" rx="1"></rect>
+          <path d="M4.5 4.5V3.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1"></path>
+        </svg>
+      </button>
+      <button id="collapse-btn" title="收纳到屏幕右侧" aria-label="收纳">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1.5"></rect>
+          <path d="M9.5 3v10"></path>
+          <path d="M4.2 8h4.4"></path>
+          <path d="M7 6.2 8.6 8 7 9.8"></path>
+        </svg>
+      </button>
+      <button id="win-close" title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+          <path d="M3.5 3.5l9 9M12.5 3.5l-9 9"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div id="app">
+    <section id="layer1" class="layer" aria-label="文件管理">
+      <aside id="browse-col">
+        <div class="col-head"><span>文件管理</span></div>
+        <div id="browse-path"></div>
+        <div id="favorites">
+          <div class="fav-head">
+            <span>收藏夹</span>
+          </div>
+          <ul id="fav-list"></ul>
+        </div>
+        <div class="row-resizer" id="resizer-favorites"></div>
+        <ul id="browse-list" class="history-list browse-list"></ul>
+      </aside>
+    </section>
+    <section id="layer2" class="layer" aria-label="全局历史">
+      <div class="col-resizer" id="resizer-browse"></div>
+      <aside class="side-col">
+        <div class="col-head">
+          <span>全局历史</span>
+          <span class="col-count" id="global-count">0</span>
+        </div>
+        <div class="history-search-wrap">
+          <input id="global-search" class="history-search" type="text" placeholder="搜索全局对话" spellcheck="false" />
+        </div>
+        <ul id="global-history" class="history-list col-list"></ul>
+      </aside>
+    </section>
+    <section id="layer3" class="layer" aria-label="当前文件夹历史">
+      <div class="row-resizer" id="resizer-current"></div>
+      <aside class="side-col">
+        <div class="col-head sub"><span>当前文件夹历史</span><span class="col-count" id="current-count">0</span></div>
+        <div id="current-cwd" class="cwd-label col-pad"></div>
+        <div class="history-search-wrap">
+          <input id="current-search" class="history-search" type="text" placeholder="搜索此文件夹对话" spellcheck="false" />
+        </div>
+        <ul id="current-history" class="history-list col-list"></ul>
+      </aside>
+    </section>
+    <section id="layer4" class="layer" aria-label="Claude 对话界面">
+      <div class="col-resizer" id="resizer-history"></div>
+      <main id="main">
+        <div id="tabbar">
+          <div id="tabs"></div>
+          <button id="new-tab" title="新建标签页">+</button>
+        </div>
+        <div id="terminals"></div>
+      </main>
+    </section>
+    <section id="layer5" class="layer" aria-label="输入框及设置、快捷指令区">
+      <div class="row-resizer" id="resizer-prompt"></div>
+      <div id="composer">
+        <div id="cmd-hint" class="hidden"></div>
+        <div id="quick-row">
+          <button id="skill-btn" title="选择技能" aria-label="技能">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"></path>
+            </svg>
+            <span>SKILL</span>
+          </button>
+          <div id="quickbar"></div>
+          <button id="model-chip" title="切换大模型" aria-label="切换大模型">
+            <span id="model-chip-name">模型</span>
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6l4 4 4-4"></path>
+            </svg>
+          </button>
+          <span id="default-model-wrap" title="默认模型（CLAUDE_CODE_SUBAGENT_MODEL）">
+            <span id="default-model-label">默认模型</span>
+            <select id="default-model-select" aria-label="默认模型"></select>
+          </span>
+          <select id="effort-select" title="思考强度（CLAUDE_CODE_EFFORT_LEVEL）" aria-label="思考强度"></select>
+        </div>
+        <div id="composer-tools">
+          <button id="refresh-history" title="刷新文件管理与历史" aria-label="刷新">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.7-4"></path>
+              <path d="M13.5 2.8V5.5h-2.7"></path>
+            </svg>
+          </button>
+          <button id="clear-btn" title="清空" aria-label="清空">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"></path>
+              <path d="M8 6V4h8v2"></path>
+              <path d="M19 6l-1 14H6L5 6"></path>
+              <path d="M10 11v5"></path>
+              <path d="M14 11v5"></path>
+            </svg>
+          </button>
+          <button id="settings-btn" title="设置" aria-label="设置">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+        <div id="input-wrap">
+          <div id="prompt" contenteditable="true" spellcheck="false" data-placeholder="Ctrl+Enter 发送；Esc 中断当前回复"></div>
+        </div>
+        <button id="send">发送</button>
+      </div>
+    </section>
+  </div>
+  <div id="settings-modal" class="hidden">
+    <div id="settings-panel">
+      <div id="settings-head">
+        <div id="settings-tabs">
+          <button class="settings-tab active" data-tab="model">大模型</button>
+          <button class="settings-tab" data-tab="quick">快捷指令</button>
+          <button class="settings-tab" data-tab="perf">性能</button>
+          <button class="settings-tab" data-tab="appearance">个性化外观</button>
+          <button class="settings-tab" data-tab="path">文件路径</button>
+        </div>
+        <button id="settings-close" title="关闭">×</button>
+      </div>
+      <div id="settings-body">
+        <div id="settings-model" class="settings-page">
+          <div class="settings-hint">点击模型即切换：当前 settings.json 改名为 settings.json&lt;原模型名&gt;，选中文件改名为 settings.json。新增模型自动生成 settings.json&lt;模型名&gt; 文件，用 VS Code 填写接口地址和密钥；显示名称显示在输入框上方右侧，点击可快速切换。</div>
+          <ul id="model-list" class="settings-list"></ul>
+          <div class="quick-form">
+            <input id="model-add-name" type="text" placeholder="新模型显示名称（如 智谱GLM）" />
+            <button id="model-add">新建模型</button>
+          </div>
+        </div>
+        <div id="settings-quick" class="settings-page hidden">
+          <div class="settings-hint">每条快捷指令包含中文说明和指令内容，保存后显示在输入框上方。</div>
+          <div class="quick-form">
+            <input id="quick-folder-name" type="text" placeholder="快捷指令夹名称" />
+          </div>
+          <div id="quick-rows"></div>
+          <div class="quick-form">
+            <input id="quick-label" type="text" placeholder="中文说明" />
+            <input id="quick-command" type="text" placeholder="指令（如 /clear）" />
+            <button id="quick-add">添加</button>
+          </div>
+          <div class="settings-actions">
+            <button id="quick-save">保存快捷指令</button>
+          </div>
+        </div>
+        <div id="settings-perf" class="settings-page hidden">
+          <div class="settings-hint">低内存模式会关闭 GPU 硬件加速并降低图形缓存分辨率，实测可减少约 100 MB 提交内存、约 20 MB 私有内存；但窗口动画、滚动会略微变差，任务管理器里的「内存」占用基本不变。修改后需重启应用生效。</div>
+          <label class="radio-row"><input type="checkbox" id="low-memory" /> 启用低内存模式（推荐 8GB 以下内存的电脑）</label>
+          <div class="settings-actions">
+            <button id="perf-save">保存性能设置</button>
+          </div>
+        </div>
+        <div id="settings-appearance" class="settings-page hidden">
+          <div class="appearance-toolbar">
+            <input id="appearance-search" class="appearance-search" type="search" placeholder="搜索外观项，如：气泡、圆角、字号" spellcheck="false" />
+            <select id="appearance-scheme" class="appearance-scheme" title="切换外观方案"></select>
+            <input id="appearance-scheme-name" class="appearance-scheme-name" type="text" placeholder="方案名称" spellcheck="false" />
+            <button id="appearance-scheme-save">保存为方案</button>
+            <button id="appearance-scheme-del">删除方案</button>
+            <button id="appearance-export">导出</button>
+            <button id="appearance-import">导入</button>
+            <button id="appearance-reset">恢复默认</button>
+            <input id="appearance-import-file" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+          <div class="settings-hint">所有显示效果集中在本页：字号、字体、位置、尺寸、圆角、颜色、细节。可搜索、折叠，或保存为方案。</div>
+          <div id="appearance-list" class="appearance-list">
+            <div class="appearance-group" data-group="字号">
+              <div class="appearance-group-title">字号</div>
+              <div class="appearance-body">
+                <div class="size-group">
+                  <div class="size-group-title">整体缩放</div>
+                  <div class="size-row">
+                    <span class="size-label">整体字号缩放<em class="size-tip">100 为默认，建议 70~150</em></span>
+                    <label><input id="font-scale" type="number" min="70" max="150" step="5" value="100" /> %</label>
+                  </div>
+                </div>
+                <div class="appearance-tokens" data-tokens="字号"></div>
+              </div>
+            </div>
+            <div class="appearance-group" data-group="字体">
+              <div class="appearance-group-title">字体</div>
+              <div class="appearance-body">
+                <div class="size-group">
+                  <div class="size-group-title">诗词字体</div>
+                  <div class="size-row">
+                    <span class="size-label">时间标签字体<em class="size-tip">内置 4 款毛笔字体 + 系统已装书法字体</em></span>
+                    <label><select id="poem-font-tag"></select></label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">诗句字体<em class="size-tip">内置 4 款毛笔字体 + 系统已装书法字体</em></span>
+                    <label><select id="poem-font-quote"></select></label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">诗名字体<em class="size-tip">内置 4 款毛笔字体 + 系统已装书法字体</em></span>
+                    <label><select id="poem-font-title"></select></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="appearance-group" data-group="位置">
+              <div class="appearance-group-title">位置</div>
+              <div class="appearance-body">
+                <div class="appearance-tokens" data-tokens="位置"></div>
+              </div>
+            </div>
+            <div class="appearance-group" data-group="尺寸">
+              <div class="appearance-group-title">尺寸</div>
+              <div class="appearance-body">
+                <div class="size-group">
+                  <div class="size-group-title">布局尺寸（像素）</div>
+                  <div class="size-row">
+                    <span class="size-label">文件管理列宽<em class="size-tip">建议 160~480</em></span>
+                    <label><input id="ui-hist-left" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">全局历史列宽<em class="size-tip">建议 200~560</em></span>
+                    <label><input id="ui-history-width" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">当前文件夹历史高度<em class="size-tip">建议 80~600</em></span>
+                    <label><input id="ui-current-height" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">输入区高度<em class="size-tip">建议 120~300</em></span>
+                    <label><input id="ui-input-height" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">Markdown 大纲宽度<em class="size-tip">建议 120~480</em></span>
+                    <label><input id="ui-md-outline" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">收藏夹高度占比<em class="size-tip">建议 10~90</em></span>
+                    <label><input id="ui-fav-ratio" type="number" min="1" step="1" /> %</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">栏目标题高度<em class="size-tip">建议 28~48</em></span>
+                    <label><input id="ui-col-head" type="number" min="1" step="1" /> px</label>
+                  </div>
+                </div>
+                <div class="size-group">
+                  <div class="size-group-title">拖动与滚动（像素）</div>
+                  <div class="size-row">
+                    <span class="size-label">竖向拖动条宽度<em class="size-tip">建议 3~10</em></span>
+                    <label><input id="ui-col-resizer" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">横向拖动条高度<em class="size-tip">建议 3~10</em></span>
+                    <label><input id="ui-row-resizer" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">滚动条宽度<em class="size-tip">建议 4~12</em></span>
+                    <label><input id="ui-scrollbar" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">滚动条圆角<em class="size-tip">建议 1~8</em></span>
+                    <label><input id="ui-scrollbar-radius" type="number" min="1" step="1" /> px</label>
+                  </div>
+                </div>
+                <div class="size-group">
+                  <div class="size-group-title">列表与卡片间距（像素）</div>
+                  <div class="size-row">
+                    <span class="size-label">列表左侧留白<em class="size-tip">建议 2~20</em></span>
+                    <label><input id="ui-list-pad-left" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">文字与滚动条间距<em class="size-tip">建议 1~12</em></span>
+                    <label><input id="ui-list-pad-right" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">列表顶部留白<em class="size-tip">建议 2~20</em></span>
+                    <label><input id="ui-list-pad-top" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">列表底部留白<em class="size-tip">建议 2~20</em></span>
+                    <label><input id="ui-list-pad-bottom" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">卡片左右内边距<em class="size-tip">建议 4~16</em></span>
+                    <label><input id="ui-card-pad-x" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">卡片上下内边距<em class="size-tip">建议 4~16</em></span>
+                    <label><input id="ui-card-pad-y" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">卡片间距<em class="size-tip">建议 2~12</em></span>
+                    <label><input id="ui-card-gap" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">图标与文字间距<em class="size-tip">建议 4~16</em></span>
+                    <label><input id="ui-icon-gap" type="number" min="1" step="1" /> px</label>
+                  </div>
+                </div>
+                <div class="size-group">
+                  <div class="size-group-title">技能窗口（像素）</div>
+                  <div class="size-row">
+                    <span class="size-label">技能菜单宽度<em class="size-tip">建议 220~600</em></span>
+                    <label><input id="ui-skill-menu-w" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">技能菜单高度<em class="size-tip">建议 150~800</em></span>
+                    <label><input id="ui-skill-menu-h" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">技能详情宽度<em class="size-tip">建议 240~800</em></span>
+                    <label><input id="ui-skill-detail-w" type="number" min="1" step="1" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">技能详情高度<em class="size-tip">建议 150~800</em></span>
+                    <label><input id="ui-skill-detail-h" type="number" min="1" step="1" /> px</label>
+                  </div>
+                </div>
+                <div class="size-group">
+                  <div class="size-group-title">预览窗尺寸（像素）</div>
+                  <div class="size-row">
+                    <span class="size-label">预览窗宽度<em class="size-tip">240~1200，收纳时同步</em></span>
+                    <label><input id="peek-width" type="number" min="240" max="1200" step="10" /> px</label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">预览窗高度<em class="size-tip">200~1000，收纳时同步</em></span>
+                    <label><input id="peek-height" type="number" min="200" max="1000" step="10" /> px</label>
+                  </div>
+                </div>
+                <div class="size-group">
+                  <div class="size-group-title">拖拽范围（像素）</div>
+                  <div class="size-row">
+                    <span class="size-label">文件管理列宽<em class="size-tip">建议 80~800</em></span>
+                    <label>最小 <input id="range-browse-min" type="number" min="1" step="10" /></label>
+                    <label>最大 <input id="range-browse-max" type="number" min="1" step="10" /></label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">全局历史列宽<em class="size-tip">建议 80~800</em></span>
+                    <label>最小 <input id="range-history-min" type="number" min="1" step="10" /></label>
+                    <label>最大 <input id="range-history-max" type="number" min="1" step="10" /></label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">当前文件夹历史高度<em class="size-tip">建议 40~800</em></span>
+                    <label>最小 <input id="range-current-min" type="number" min="1" step="10" /></label>
+                    <label>最大 <input id="range-current-max" type="number" min="1" step="10" /></label>
+                  </div>
+                  <div class="size-row">
+                    <span class="size-label">收纳条宽度<em class="size-tip">可设 1~1200，固定收纳到右侧</em></span>
+                    <label>最小 <input id="range-compact-min" type="number" min="1" step="10" /></label>
+                    <label>最大 <input id="range-compact-max" type="number" min="1" step="10" /></label>
+                  </div>
+                </div>
+                <div class="appearance-tokens" data-tokens="尺寸"></div>
+              </div>
+            </div>
+            <div class="appearance-group" data-group="圆角">
+              <div class="appearance-group-title">圆角</div>
+              <div class="appearance-body">
+                <div class="appearance-tokens" data-tokens="圆角"></div>
+              </div>
+            </div>
+            <div class="appearance-group" data-group="颜色">
+              <div class="appearance-group-title">颜色</div>
+              <div class="appearance-body">
+                <div class="appearance-tokens" data-tokens="颜色"></div>
+              </div>
+            </div>
+            <div class="appearance-group" data-group="细节">
+              <div class="appearance-group-title">细节</div>
+              <div class="appearance-body">
+                <div class="appearance-tokens" data-tokens="细节"></div>
+              </div>
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button id="appearance-save">保存外观设置</button>
+            <span id="appearance-status" class="appearance-status"></span>
+          </div>
+        </div>
+        <div id="settings-path" class="settings-page hidden">
+          <div class="settings-hint">输入框粘贴截图时的临时存放目录；留空则使用程序默认目录。保存后立即生效。</div>
+          <div class="quick-form">
+            <input id="shot-dir" type="text" spellcheck="false" placeholder="截图临时存放路径（留空使用默认目录）" />
+            <button id="shot-dir-pick">选择目录</button>
+            <button id="shot-dir-save">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="peek-panel" class="hidden">
+    <div id="peek-card">
+      <div id="peek-head"><span id="peek-title"></span></div>
+      <div id="peek-body"></div>
+    </div>
+  </div>
+  <div id="ctx-menu" class="hidden"></div>
+  <div id="quick-folder-menu" class="hidden"></div>
+  <div id="skill-detail" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <script src="theme.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
