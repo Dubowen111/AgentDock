@@ -1,15 +1,5 @@
 [
   {
-    "label": "打包",
-    "command": "先把前端打包，把生成的dist文件夹整体放到后端Backend\\dispatch-module\\src\\main\\resources\\static\\views\\new下（最终为Backend\\dispatch-module\\src\\main\\resources\\static\\views\\new\\dist），然后把后端先换成生产环境配置，然后把后端（已包含dist）打包成war包，把.war文件放到根目录下",
-    "folder": false
-  },
-  {
-    "label": "历史记录",
-    "command": "/resume",
-    "folder": false
-  },
-  {
     "label": "换成dev配置",
     "command": "把后端换成开发环境配置",
     "folder": false
@@ -25,8 +15,28 @@
     "folder": true
   },
   {
+    "label": "打包",
+    "command": "先把前端打包，把生成的dist文件夹整体放到后端Backend\\dispatch-module\\src\\main\\resources\\static\\views\\new下（最终为Backend\\dispatch-module\\src\\main\\resources\\static\\views\\new\\dist），然后把后端先换成生产环境配置，然后把后端（已包含dist）打包成war包，把.war文件放到根目录下",
+    "folder": true
+  },
+  {
+    "label": "历史记录",
+    "command": "/resume",
+    "folder": true
+  },
+  {
     "label": "继续",
     "command": "继续",
+    "folder": false
+  },
+  {
+    "label": "交接",
+    "command": "把你现在的工作写成交接文档，根目录下的:交接.md(没有就生成)，我要开启新对话来继续完成当前任务",
+    "folder": false
+  },
+  {
+    "label": "接力",
+    "command": "从根目录下的:交接.md 读取上一个对话的工作进度",
     "folder": false
   }
 ]
