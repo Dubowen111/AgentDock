@@ -40,6 +40,10 @@ export function showContextMenu(items, x, y, up, width, height, className) {
   els.ctxMenu.style.width = width ? width + 'px' : '';
   els.ctxMenu.style.height = height ? height + 'px' : '';
   for (const item of items) {
+    if (item.node) {
+      els.ctxMenu.appendChild(item.node);
+      continue;
+    }
     if (item.sep) {
       const sep = document.createElement('div');
       sep.className = 'ctx-sep';
@@ -59,6 +63,13 @@ export function showContextMenu(items, x, y, up, width, height, className) {
       btn.addEventListener('mouseenter', () => showSkillDetail(btn, item.detail));
       btn.addEventListener('mouseleave', () => {
         skillDetailTimer = setTimeout(hideSkillDetail, 120);
+      });
+    }
+    if (item.oncontext) {
+      btn.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        item.oncontext(e);
       });
     }
     btn.addEventListener('click', () => {

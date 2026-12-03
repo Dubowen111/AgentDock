@@ -40,6 +40,7 @@ export function switchSettingsTab(tab) {
 export function showSettings() {
   els.settingsModal.classList.remove('hidden');
   switchSettingsTab('model');
+  loadModelVersions();
   loadModels();
 }
 
@@ -52,7 +53,7 @@ export async function refreshModelChip() {
   const active = data.models.find((m) => m.active);
   state.activeModelName = active ? active.name : '';
   els.modelChipName.textContent = active ? active.name : '未设置模型';
-  els.modelChip.title = active ? '当前模型：' + active.name + '（点击切换）' : '未找到模型设置文件';
+  els.modelChip.title = active ? '当前配置：' + active.name + '（点击切换）' : '未找到模型设置文件';
   const emptyIcon = modelIconSrc(state.activeModelName);
   for (const t of state.tabs) {
     if (t.kind !== 'chat') continue;
@@ -62,27 +63,22 @@ export async function refreshModelChip() {
   refreshModelDefaults();
 }
 
+const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const EFFORT_LABELS = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' };
+
 async function refreshModelDefaults() {
   const d = await ipc.modelDefaults();
   if (!d) return;
-  els.defaultModelSelect.innerHTML = '';
-  if (!d.subagentModel || !d.options.includes(d.subagentModel)) {
-    els.defaultModelSelect.appendChild(new Option(d.subagentModel || '默认模型', d.subagentModel || ''));
+  const subagent = document.getElementById('subagent-model-select');
+  if (subagent) {
+    subagent.innerHTML = '';
+    if (!d.subagentModel || !d.options.includes(d.subagentModel)) {
+      subagent.appendChild(new Option(d.subagentModel || '默认模型', d.subagentModel || ''));
+    }
+    for (const name of d.options) subagent.appendChild(new Option(name, name));
+    subagent.value = d.subagentModel;
   }
-  for (const name of d.options) els.defaultModelSelect.appendChild(new Option(name, name));
-  els.defaultModelSelect.value = d.subagentModel;
-  els.defaultModelLabel.textContent = d.subagentModel ? d.subagentModel.replace(/^deepseek-/i, '') : '默认模型';
-  els.effortSelect.innerHTML = '';
-  els.effortSelect.appendChild(new Option('默认', ''));
-  els.effortSelect.appendChild(new Option('低', 'low'));
-  els.effortSelect.appendChild(new Option('中', 'medium'));
-  els.effortSelect.appendChild(new Option('高', 'high'));
-  els.effortSelect.appendChild(new Option('超高', 'xhigh'));
-  els.effortSelect.appendChild(new Option('最高', 'max'));
-  if (d.effort && !['low', 'medium', 'high', 'xhigh', 'max'].includes(d.effort)) {
-    els.effortSelect.appendChild(new Option(d.effort, d.effort));
-  }
-  els.effortSelect.value = d.effort;
+  if (EFFORT_LEVELS.indexOf(d.effort) < 0) saveModelDefaults({ effort: EFFORT_LEVELS[1] });
 }
 
 async function saveModelDefaults(patch) {
@@ -91,8 +87,103 @@ async function saveModelDefaults(patch) {
   refreshModelDefaults();
 }
 
-els.defaultModelSelect.addEventListener('change', () => saveModelDefaults({ subagentModel: els.defaultModelSelect.value }));
-els.effortSelect.addEventListener('change', () => saveModelDefaults({ effort: els.effortSelect.value }));
+const subagentModelSelect = document.getElementById('subagent-model-select');
+if (subagentModelSelect) {
+  subagentModelSelect.addEventListener('change', () => saveModelDefaults({ subagentModel: subagentModelSelect.value }));
+}
+
+const COMPACT_OPTIONS = [
+  { v: '100000', label: '0.1M' },
+  { v: '200000', label: '0.2M' },
+  { v: '400000', label: '0.4M' },
+  { v: '800000', label: '0.8M' },
+  { v: '1000000', label: '1M' }
+];
+
+function makeOptRow(label) {
+  const row = document.createElement('div');
+  row.className = 'model-opt-row';
+  const name = document.createElement('span');
+  name.className = 'model-opt-label';
+  name.textContent = label;
+  row.appendChild(name);
+  return row;
+}
+
+function buildModelOptions(versions, defaults, compactValue) {
+  const box = document.createElement('div');
+  box.className = 'model-opt-list';
+
+  const versionRow = makeOptRow('模型版本');
+  const versionSelect = document.createElement('select');
+  versionSelect.className = 'model-opt-select';
+  versionSelect.setAttribute('aria-label', '模型版本');
+  if (!versions.length) {
+    versionSelect.appendChild(new Option('无模型版本', ''));
+    versionSelect.disabled = true;
+  } else {
+    for (const v of versions) versionSelect.appendChild(new Option(v.alias || v.model, v.key));
+    const active = versions.find((v) => v.active);
+    versionSelect.value = active ? active.key : '';
+  }
+  versionSelect.addEventListener('change', async () => {
+    const key = versionSelect.value;
+    if (!key) return;
+    const res = await ipc.setModelVersion(key);
+    if (!res || !res.ok) {
+      showToast('切换失败: ' + ((res && res.error) || '未知错误'));
+      return;
+    }
+    showToast('已切换模型版本');
+    refreshModelChip();
+  });
+  versionRow.appendChild(versionSelect);
+  box.appendChild(versionRow);
+
+  const compactRow = makeOptRow('上下文');
+  const compactSelect = document.createElement('select');
+  compactSelect.className = 'model-opt-select';
+  compactSelect.setAttribute('aria-label', '上下文');
+  for (const opt of COMPACT_OPTIONS) compactSelect.appendChild(new Option(opt.label, opt.v));
+  compactSelect.value = COMPACT_OPTIONS.some((o) => o.v === compactValue) ? compactValue : '200000';
+  if (!COMPACT_OPTIONS.some((o) => o.v === compactValue)) ipc.saveSettings({ chatAutocompact: '200000' });
+  compactSelect.title = '自动压缩上下文大小（--autocompact ' + compactSelect.value + '）\n新会话生效';
+  compactSelect.addEventListener('change', async () => {
+    await ipc.saveSettings({ chatAutocompact: compactSelect.value });
+    compactSelect.title = '自动压缩上下文大小（--autocompact ' + compactSelect.value + '）\n新会话生效';
+    showToast('自动压缩：' + compactSelect.selectedOptions[0].textContent + '（新会话生效）');
+  });
+  compactRow.appendChild(compactSelect);
+  box.appendChild(compactRow);
+
+  const effortRow = makeOptRow('思考强度');
+  effortRow.title = 'CLAUDE_CODE_EFFORT_LEVEL';
+  const effortSelect = document.createElement('input');
+  effortSelect.type = 'range';
+  effortSelect.className = 'model-opt-range';
+  effortSelect.min = '0';
+  effortSelect.max = String(EFFORT_LEVELS.length - 1);
+  effortSelect.step = '1';
+  effortSelect.setAttribute('aria-label', '思考强度');
+  const idx = EFFORT_LEVELS.indexOf(defaults && defaults.effort);
+  effortSelect.value = String(idx >= 0 ? idx : 1);
+  const effortValue = document.createElement('span');
+  effortValue.className = 'model-opt-value';
+  const syncEffort = () => {
+    const current = Number(effortSelect.value) || 0;
+    effortValue.textContent = EFFORT_LABELS[EFFORT_LEVELS[current]] || '';
+    effortRow.title = '思考强度：' + effortValue.textContent + ' (' + (current + 1) + '/' + EFFORT_LEVELS.length + ')\nCLAUDE_CODE_EFFORT_LEVEL=' + EFFORT_LEVELS[current];
+  };
+  syncEffort();
+  effortSelect.addEventListener('input', syncEffort);
+  effortSelect.addEventListener('change', () => {
+    saveModelDefaults({ effort: EFFORT_LEVELS[Number(effortSelect.value)] || 'medium' });
+  });
+  effortRow.append(effortSelect, effortValue);
+  box.appendChild(effortRow);
+
+  return box;
+}
 
 async function applyModelFile(model) {
   if (model.active) return;
@@ -104,7 +195,20 @@ async function applyModelFile(model) {
   showToast('已切换到 ' + model.name);
   refreshModelChip();
   if (els.settingsModal.classList.contains('hidden')) return;
+  loadModelVersions();
   loadModels();
+}
+
+async function applyModelVersion(version) {
+  if (version.active) return;
+  const res = await ipc.setModelVersion(version.key);
+  if (!res || !res.ok) {
+    showToast('切换失败: ' + ((res && res.error) || '未知错误'));
+    return;
+  }
+  showToast('已切换到 ' + (version.alias || version.model));
+  if (els.settingsModal.classList.contains('hidden')) return;
+  loadModelVersions();
 }
 
 export function showModelMenu() {
@@ -112,7 +216,7 @@ export function showModelMenu() {
     hideContextMenu();
     return;
   }
-  ipc.listModels().then((data) => {
+  Promise.all([ipc.listModels(), ipc.listModelVersions(), ipc.modelDefaults(), ipc.loadSettings()]).then(([data, versionData, defaults, settings]) => {
     if (!data.models.length) {
       showToast('未找到模型设置文件');
       return;
@@ -122,6 +226,8 @@ export function showModelMenu() {
       active: m.active,
       run: () => applyModelFile(m)
     }));
+    items.push({ sep: true });
+    items.push({ node: buildModelOptions((versionData && versionData.versions) || [], defaults, settings && settings.chatAutocompact) });
     const rect = els.modelChip.getBoundingClientRect();
     showContextMenu(items, rect.right - 260, rect.top - 4, true, 260);
   });
@@ -141,11 +247,26 @@ export function showSkillMenu() {
       label: '/' + s.name,
       desc: s.summary || s.description || '',
       detail: s.detail || '',
-      run: () => insertText('/' + s.name + ' ')
+      run: () => insertText('/' + s.name + ' '),
+      oncontext: (e) => showSkillContext(s, e)
     }));
     const rect = els.skillBtn.getBoundingClientRect();
     showContextMenu(items, rect.left, rect.top - 4, true, state.uiSizes.skillMenuWidth, state.uiSizes.skillMenuHeight, 'skill-menu');
   });
+}
+
+function showSkillContext(s, e) {
+  showContextMenu([
+    {
+      label: '资源管理器打开',
+      run: () => ipc.openWith(s.dir, 'explorer')
+    },
+    {
+      label: '编辑',
+      desc: '系统默认程序打开 SKILL.md',
+      run: () => ipc.openWith(s.file, 'default')
+    }
+  ], e.clientX, e.clientY, false, 190);
 }
 
 function startModelRename(li, nameEl, model) {
@@ -183,6 +304,72 @@ function startModelRename(li, nameEl, model) {
     }
   });
   input.addEventListener('blur', () => finish(true));
+}
+
+export async function loadModelVersions() {
+  const list = document.getElementById('model-version-list');
+  if (!list) return;
+  list.innerHTML = '';
+  const data = await ipc.listModelVersions();
+  const versions = (data && data.versions) || [];
+  if (!versions.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'settings.json 中未配置 modelOverrides';
+    list.appendChild(li);
+    return;
+  }
+  for (const version of versions) {
+    const li = document.createElement('li');
+    if (version.active) li.className = 'active';
+    const btn = document.createElement('button');
+    btn.className = 'model-btn';
+    const name = document.createElement('div');
+    name.className = 'model-name';
+    name.textContent = version.model;
+    const key = document.createElement('div');
+    key.className = 'model-file';
+    key.textContent = version.key;
+    btn.append(name, key);
+    btn.addEventListener('click', () => applyModelVersion(version));
+    li.appendChild(btn);
+    if (version.active) {
+      const tag = document.createElement('span');
+      tag.className = 'model-active';
+      tag.textContent = '使用中';
+      li.appendChild(tag);
+    }
+    const alias = document.createElement('input');
+    alias.type = 'text';
+    alias.className = 'model-alias';
+    alias.value = version.alias;
+    alias.placeholder = version.model;
+    alias.title = '显示别名（仅本应用使用）';
+    const saveAlias = async () => {
+      const value = alias.value.trim();
+      if (value === version.alias) return;
+      version.alias = value;
+      const aliases = Object.assign({}, state.modelAliases);
+      if (value) aliases[version.model] = value;
+      else delete aliases[version.model];
+      state.modelAliases = aliases;
+      await ipc.saveSettings({ modelAliases: aliases });
+      refreshModelChip();
+    };
+    alias.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        alias.blur();
+      } else if (e.key === 'Escape') {
+        alias.value = version.alias;
+        alias.blur();
+      }
+    });
+    alias.addEventListener('blur', saveAlias);
+    li.appendChild(alias);
+    list.appendChild(li);
+  }
 }
 
 export async function loadModels() {

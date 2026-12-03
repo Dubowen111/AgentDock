@@ -359,6 +359,7 @@ document.addEventListener('keydown', (e) => {
   if (Number.isFinite(Number(settings.peekWidth))) state.peekWidth = Math.round(Number(settings.peekWidth));
   if (Number.isFinite(Number(settings.peekHeight))) state.peekHeight = Math.round(Number(settings.peekHeight));
   state.modelNames = settings.modelNames || {};
+  state.modelAliases = settings.modelAliases || {};
   state.shotDir = settings.shotDir || '';
   state.modelIcons = settings.modelIcons || {};
   state.poemFonts = normalizePoemFonts(settings.poemFonts);

@@ -106,6 +106,49 @@ function applyModel(file) {
   }
 }
 
+function modelShortName(key) {
+  const m = /^claude-(haiku|sonnet|opus)-/i.exec(String(key || ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
+function readModelConfig() {
+  const file = path.join(CLAUDE_DIR, 'settings.json');
+  const data = readJsonFile(file) || {};
+  const overrides = data.modelOverrides && typeof data.modelOverrides === 'object' ? data.modelOverrides : {};
+  return { file, data, model: typeof data.model === 'string' ? data.model : '', overrides };
+}
+
+function listModelVersions() {
+  const { model, overrides } = readModelConfig();
+  const aliases = readSettings().modelAliases || {};
+  const versions = [];
+  for (const key of Object.keys(overrides)) {
+    const actual = overrides[key];
+    if (typeof actual !== 'string' || !actual) continue;
+    const shortName = modelShortName(key);
+    versions.push({
+      key,
+      model: actual,
+      alias: aliases[actual] || '',
+      active: model === key || model === actual || (shortName && model === shortName)
+    });
+  }
+  return { model, versions };
+}
+
+function setModelVersion(key) {
+  if (typeof key !== 'string' || !key) return { ok: false, error: '无效的模型版本' };
+  const { file, data, overrides } = readModelConfig();
+  if (!Object.prototype.hasOwnProperty.call(overrides, key)) return { ok: false, error: '模型版本不存在' };
+  data.model = key;
+  try {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
 function createModel(name) {
   const label = String(name || '').trim();
   if (!label) return { ok: false, error: '请输入显示名称' };
@@ -207,6 +250,8 @@ function setDefaults(patch) {
 
 module.exports = {
   listModels,
+  listModelVersions,
+  setModelVersion,
   applyModel,
   createModel,
   pickIcon,

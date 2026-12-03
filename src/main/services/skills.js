@@ -87,7 +87,7 @@ function list() {
       summary = markdownSection(text, '功能简介');
       detail = markdownSection(text, '功能详情');
     } catch (err) {}
-    skills.push({ name, description, summary, detail });
+    skills.push({ name, description, summary, detail, dir: stat.isDirectory() ? full : path.dirname(full), file });
   }
   skills.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   return skills;

@@ -16,6 +16,7 @@ export const state = {
   compactSide: 'right',
   collapsed: false,
   modelNames: {},
+  modelAliases: {},
   modelIcons: {},
   activeModelName: '',
   poems: [],

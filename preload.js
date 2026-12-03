@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('api', {
   quickCommands: () => ipcRenderer.invoke('quick:load'),
   saveQuickCommands: (list) => ipcRenderer.invoke('quick:save', list),
   listModels: () => ipcRenderer.invoke('models:list'),
+  listModelVersions: () => ipcRenderer.invoke('models:versions'),
+  setModelVersion: (key) => ipcRenderer.invoke('models:set-version', key),
   applyModel: (file) => ipcRenderer.invoke('models:apply', file),
   createModel: (name) => ipcRenderer.invoke('models:create', name),
   editModel: (file) => ipcRenderer.invoke('models:edit', file),

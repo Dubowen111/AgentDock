@@ -106,11 +106,6 @@
               <path d="M4 6l4 4 4-4"></path>
             </svg>
           </button>
-          <span id="default-model-wrap" title="默认模型（CLAUDE_CODE_SUBAGENT_MODEL）">
-            <span id="default-model-label">默认模型</span>
-            <select id="default-model-select" aria-label="默认模型"></select>
-          </span>
-          <select id="effort-select" title="思考强度（CLAUDE_CODE_EFFORT_LEVEL）" aria-label="思考强度"></select>
         </div>
         <div id="composer-tools">
           <button id="refresh-history" title="刷新文件管理与历史" aria-label="刷新">
@@ -157,7 +152,14 @@
       </div>
       <div id="settings-body">
         <div id="settings-model" class="settings-page">
-          <div class="settings-hint">点击模型即切换：当前 settings.json 改名为 settings.json&lt;原模型名&gt;，选中文件改名为 settings.json。新增模型自动生成 settings.json&lt;模型名&gt; 文件，用 VS Code 填写接口地址和密钥；显示名称显示在输入框上方右侧，点击可快速切换。</div>
+          <div class="settings-hint">当前 settings.json 的模型版本由 model 字段决定，modelOverrides 把官方模型名映射到实际模型。点击版本即切换 model；右侧别名只影响本应用显示，可点开输入框上方的模型按钮快速切换。</div>
+          <ul id="model-version-list" class="settings-list"></ul>
+          <div class="settings-subtitle">子代理模型</div>
+          <div class="quick-form">
+            <select id="subagent-model-select" class="settings-select" aria-label="子代理模型"></select>
+          </div>
+          <div class="settings-subtitle">配置档（整文件切换）</div>
+          <div class="settings-hint">点击配置档即切换整个 settings.json：当前 settings.json 改名为 settings.json&lt;原模型名&gt;，选中文件改名为 settings.json。新增模型自动生成 settings.json&lt;模型名&gt; 文件，用 VS Code 填写接口地址和密钥。</div>
           <ul id="model-list" class="settings-list"></ul>
           <div class="quick-form">
             <input id="model-add-name" type="text" placeholder="新模型显示名称（如 智谱GLM）" />

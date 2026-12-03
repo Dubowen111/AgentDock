@@ -78,6 +78,10 @@ function register() {
 
   ipcMain.handle('models:list', () => models.listModels());
 
+  ipcMain.handle('models:versions', () => models.listModelVersions());
+
+  ipcMain.handle('models:set-version', (event, key) => models.setModelVersion(key));
+
   ipcMain.handle('models:apply', (event, file) => models.applyModel(file));
 
   ipcMain.handle('models:create', (event, name) => models.createModel(name));

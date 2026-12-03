@@ -181,7 +181,13 @@ export function ensureAppearanceBuilt() {
   if (appearanceBuilt) return;
   appearanceBuilt = true;
   for (const head of els.appearanceList.querySelectorAll('.appearance-group-title')) {
+    head.parentElement.classList.add('collapsed');
     head.addEventListener('click', () => head.parentElement.classList.toggle('collapsed'));
+  }
+  for (const title of els.appearanceList.querySelectorAll('.appearance-body .size-group-title')) {
+    const groupEl = title.parentElement;
+    groupEl.classList.add('collapsed');
+    title.addEventListener('click', () => groupEl.classList.toggle('collapsed'));
   }
   for (const row of els.appearanceList.querySelectorAll('.size-row')) {
     const section = row.closest('.appearance-group');
@@ -209,8 +215,9 @@ export function ensureAppearanceBuilt() {
         subEl = null;
         if (name) {
           const title = document.createElement('div');
-          title.className = 'appearance-sub-title';
+          title.className = 'appearance-sub-title collapsed';
           title.textContent = name;
+          title.addEventListener('click', () => title.classList.toggle('collapsed'));
           container.appendChild(title);
           subEl = document.createElement('div');
           subEl.className = 'appearance-sub';
@@ -253,14 +260,19 @@ export function filterAppearance() {
       row.classList.toggle('hidden', !!query && !row.dataset.name.includes(query));
     }
     for (const block of section.querySelectorAll('.appearance-sub, .size-group')) {
-      block.classList.toggle('hidden', !block.querySelector('.appearance-row:not(.hidden), .size-row:not(.hidden)'));
+      const visible = !!block.querySelector('.appearance-row:not(.hidden), .size-row:not(.hidden)');
+      block.classList.toggle('hidden', !visible);
+      block.classList.toggle('search-open', !!query && visible);
     }
     for (const title of section.querySelectorAll('.appearance-sub-title')) {
       const next = title.nextElementSibling;
+      const visible = !!next && !next.classList.contains('hidden');
       title.classList.toggle('hidden', !!next && next.classList.contains('hidden'));
+      title.classList.toggle('search-open', !!query && visible);
     }
     const any = !!section.querySelector('.appearance-row:not(.hidden), .size-row:not(.hidden)');
     section.classList.toggle('hidden', !any);
+    section.classList.toggle('search-open', !!query && any);
   }
 }
 
