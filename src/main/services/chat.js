@@ -2,6 +2,7 @@ const { spawn } = require('child_process');
 const crypto = require('crypto');
 const { sendToRenderer } = require('../state');
 const launcher = require('./launcher');
+const { readSettings } = require('./settings');
 
 const chatProcs = new Map();
 
@@ -47,6 +48,8 @@ function chatSpawn(entry, resumeId) {
     entry.sessionId = crypto.randomUUID();
     args.push('--session-id', entry.sessionId);
   }
+  const autocompact = String(readSettings().chatAutocompact || 'auto');
+  if (/^\d+$/.test(autocompact)) args.push('--autocompact', autocompact);
   const proc = spawn(cli, args, { cwd: entry.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   entry.proc = proc;
   proc.stdout.on('data', (d) => {
@@ -116,6 +119,8 @@ function send(payload) {
     const err = chatSpawn(entry, entry.sessionId);
     if (err) return err;
   }
+  clearTimeout(entry.idleTimer);
+  entry.idleTimer = null;
   const line = JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } });
   try {
     entry.proc.stdin.write(line + '\n');

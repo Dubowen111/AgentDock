@@ -150,9 +150,13 @@ ipc.onChatEvent((ev) => {
     chatScroll(tab);
   }
   else if (ev.kind === 'exit') {
-    if (tab.busy && !ev.silent) chatAddNote(tab, '会话进程已退出（code ' + ev.code + '）');
+    const wasBusy = tab.busy;
+    tab.busy = false;
     tab.interrupting = false;
-    chatSetStage(tab, 'interrupted');
+    if (wasBusy) {
+      if (!ev.silent) chatAddNote(tab, '会话进程已退出（code ' + ev.code + '）');
+      chatSetStage(tab, 'interrupted');
+    }
     markDone(tab);
   } else if (ev.kind === 'interrupted') {
     tab.interrupting = false;
@@ -161,6 +165,7 @@ ipc.onChatEvent((ev) => {
     chatSetStage(tab, 'interrupted');
     chatAddNote(tab, ev.killed ? '已强制停止' : '已中断');
   } else if (ev.kind === 'error') {
+    tab.busy = false;
     chatSetStage(tab, 'error');
     chatAddNote(tab, '错误：' + ev.message);
   }
