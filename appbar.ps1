@@ -148,14 +148,15 @@ $form.Add_FormClosing({
 $form.Show()
 Write-Output ([AB]::Setup($form.Handle, $Edge, $Width, [IntPtr]$RefHwnd))
 [Console]::Out.Flush()
+[void][AB]::Place([IntPtr]$RefHwnd)
 [AB]::WatchStdin()
 $script:placeTicks = 0
 $script:placeTimer = New-Object System.Windows.Forms.Timer
-$script:placeTimer.Interval = 300
+$script:placeTimer.Interval = 16
 $script:placeTimer.Add_Tick({
   [AB]::Place([IntPtr]$RefHwnd)
   $script:placeTicks++
-  if ($script:placeTicks -ge 7) {
+  if ($script:placeTicks -ge 60) {
     $script:placeTicks = 0
     $script:placeTimer.Stop()
   }

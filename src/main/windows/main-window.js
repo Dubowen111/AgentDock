@@ -6,6 +6,26 @@ const { syncAppbar, stopAppbar } = require('./appbar');
 const { startFullscreenWatcher, stopFullscreenWatcher } = require('./fullscreen');
 const { closePeekWindow } = require('./peek');
 
+let metricsHooked = false;
+
+function snapCompactBounds() {
+  const current = state.mainWindow;
+  if (!current || current.isDestroyed() || !state.compactSide || current.isMaximized() || state.peeking) return;
+  const bounds = current.getBounds();
+  const display = screen.getDisplayMatching(bounds);
+  const area = display.workArea;
+  const full = display.bounds;
+  const { min, max } = compactRange();
+  const width = Math.min(max, Math.max(min, bounds.width));
+  const x = state.compactSide === 'left' ? full.x : full.x + full.width - width;
+  if (bounds.x === x && bounds.y === area.y && bounds.width === width && bounds.height === area.height) return;
+  state.snapGuard = true;
+  current.setBounds({ x, y: area.y, width, height: area.height });
+  setTimeout(() => {
+    state.snapGuard = false;
+  }, 250);
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -26,6 +46,12 @@ function createWindow() {
     }
   });
   state.mainWindow = win;
+  if (!metricsHooked) {
+    metricsHooked = true;
+    screen.on('display-metrics-changed', () => {
+      snapCompactBounds();
+    });
+  }
   win.loadFile('index.html');
   win.on('maximize', () => sendToRenderer('window:maximized', true));
   win.on('unmaximize', () => sendToRenderer('window:maximized', false));
@@ -36,24 +62,11 @@ function createWindow() {
     state.resizeSnapTimer = setTimeout(() => {
       const current = state.mainWindow;
       if (!current || !state.compactSide || state.snapGuard || current.isMaximized() || state.peeking) return;
-      const bounds = current.getBounds();
-      const display = screen.getDisplayMatching(bounds);
-      const area = display.workArea;
-      const full = display.bounds;
       const { min, max } = compactRange();
-      const width = Math.min(max, Math.max(min, bounds.width));
-      const x = state.compactSide === 'left' ? full.x : full.x + full.width - width;
+      const width = Math.min(max, Math.max(min, current.getBounds().width));
       saveCompactWidth(width);
-      if (bounds.x === x && bounds.y === area.y && bounds.width === width && bounds.height === area.height) {
-        syncAppbar();
-        return;
-      }
-      state.snapGuard = true;
-      current.setBounds({ x, y: area.y, width, height: area.height });
+      snapCompactBounds();
       syncAppbar();
-      setTimeout(() => {
-        state.snapGuard = false;
-      }, 250);
     }, 220);
   });
   win.on('closed', () => {
