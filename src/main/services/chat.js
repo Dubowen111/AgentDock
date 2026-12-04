@@ -6,16 +6,17 @@ const { readSettings } = require('./settings');
 
 const chatProcs = new Map();
 
+const CHAT_FATAL_RE = /套餐|订阅|subscription|plan does not support|not included in your (plan|subscription)|invalid api key|unauthorized|authentication (failed|error)|rate limit|usage limit|model (not found|does not exist|is not supported)/i;
+
 function chatSendTo(id, payload) {
   sendToRenderer('chat:event', Object.assign({ id }, payload));
 }
 
 function chatKillProc(entry) {
-  clearTimeout(entry.idleTimer);
-  entry.idleTimer = null;
   clearTimeout(entry.interruptTimer);
   entry.interruptTimer = null;
   entry.interruptPending = false;
+  entry.awaitingResult = false;
   const proc = entry.proc;
   entry.proc = null;
   if (proc) {
@@ -32,6 +33,7 @@ function chatKillProc(entry) {
 function chatSpawn(entry, resumeId) {
   chatKillProc(entry);
   entry.buf = '';
+  entry.stderrBuf = '';
   const cli = launcher.findClaude();
   if (!cli) return { ok: false, error: '未找到 claude 可执行文件' };
   const args = [
@@ -69,29 +71,39 @@ function chatSpawn(entry, resumeId) {
         entry.sessionId = msg.session_id;
       }
       if (msg.type === 'result') {
+        entry.awaitingResult = false;
         if (entry.interruptPending) {
           entry.interruptPending = false;
           clearTimeout(entry.interruptTimer);
           entry.interruptTimer = null;
         }
-        clearTimeout(entry.idleTimer);
-        entry.idleTimer = setTimeout(() => {
-          entry.idleTimer = null;
-          if (entry.proc) chatKillProc(entry);
-        }, 120000);
       }
       chatSendTo(entry.id, { kind: 'msg', data: msg });
     }
   });
-  proc.stderr.on('data', (d) => chatSendTo(entry.id, { kind: 'stderr', text: d.toString('utf8') }));
+  proc.stderr.on('data', (d) => {
+    entry.stderrBuf = ((entry.stderrBuf || '') + d.toString('utf8')).slice(-4000);
+    if (entry.awaitingResult && CHAT_FATAL_RE.test(entry.stderrBuf)) {
+      entry.awaitingResult = false;
+      const proc = entry.proc;
+      entry.proc = null;
+      if (proc) {
+        proc.intentional = true;
+        try {
+          proc.kill();
+        } catch (err) {}
+      }
+      chatSendTo(entry.id, { kind: 'fatal', text: entry.stderrBuf.trim().slice(-1200) });
+      return;
+    }
+    chatSendTo(entry.id, { kind: 'stderr', text: d.toString('utf8') });
+  });
   proc.on('error', (err) => {
     entry.proc = null;
     chatSendTo(entry.id, { kind: 'error', message: err.message });
   });
   proc.on('exit', (code) => {
     if (entry.proc === proc) entry.proc = null;
-    clearTimeout(entry.idleTimer);
-    entry.idleTimer = null;
     chatSendTo(entry.id, { kind: 'exit', code, silent: !!proc.intentional });
   });
   return null;
@@ -109,9 +121,10 @@ function send(payload) {
       sessionId: (payload && payload.sessionId) || null,
       proc: null,
       buf: '',
-      idleTimer: null,
       interruptTimer: null,
-      interruptPending: false
+      interruptPending: false,
+      stderrBuf: '',
+      awaitingResult: false
     };
     chatProcs.set(id, entry);
   }
@@ -119,14 +132,13 @@ function send(payload) {
     const err = chatSpawn(entry, entry.sessionId);
     if (err) return err;
   }
-  clearTimeout(entry.idleTimer);
-  entry.idleTimer = null;
   const line = JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } });
   try {
     entry.proc.stdin.write(line + '\n');
   } catch (err) {
     return { ok: false, error: err.message };
   }
+  entry.awaitingResult = true;
   return { ok: true, sessionId: entry.sessionId };
 }
 

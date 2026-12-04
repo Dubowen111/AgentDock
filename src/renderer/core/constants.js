@@ -28,7 +28,7 @@ export const CHAT_STAGES = {
   verify: { title: '检验中 Verification', desc: '核验工具返回结果' },
   delivery: { title: '交付中 Delivery', desc: '整理并输出回复' },
   done: { title: '已完成！', desc: '本轮回复完成' },
-  error: { title: '执行出错', desc: '' },
+  error: { title: '异常 Error', desc: '运行报错，点击详细内容查看报错原文' },
   interrupted: { title: '已中断', desc: '' }
 };
 

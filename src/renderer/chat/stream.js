@@ -1,10 +1,22 @@
 import { state } from '../core/state.js';
 import { ipc } from '../core/ipc.js';
+import { logEvent } from '../core/diag/logger.js';
 import { CHAT_STAGES } from '../core/constants.js';
 import { chatScroll, chatAddNote, chatAddGroup, chatAddText, chatAddThinking, chatProgressEnsure, chatStagePush, chatStageAddTool, chatStageUpdateToolDesc, chatSetStage, chatSetToolInput, chatAddToolCard, chatAttachToolResult, chatResultText } from './render.js';
 import { chatMd } from './markdown.js';
 import { schedulePeekSync } from '../workspace/peek.js';
 import { markDone, clearDone } from '../workspace/sessions.js';
+
+function chatShowFatal(tab, text) {
+  tab.busy = false;
+  tab.interrupting = false;
+  markDone(tab);
+  chatSetStage(tab, 'error');
+  chatStagePush(tab, 'error', CHAT_STAGES.error.title + '：' + CHAT_STAGES.error.desc);
+  const raw = String(text || '').trim();
+  if (raw) chatStagePush(tab, 'error-raw', raw.slice(-1200));
+  chatScroll(tab);
+}
 
 function handleChatStream(tab, ev, hasParent) {
   if (!ev || hasParent) return;
@@ -105,22 +117,29 @@ function handleChatMsg(tab, msg) {
   }
   if (msg.type === 'result') {
     const wasBusy = tab.busy;
+    const toolCount = tab.toolCards.size;
+    const costMs = tab.turnStart ? Date.now() - tab.turnStart : 0;
     tab.busy = false;
     if (msg.interrupted || tab.interrupting) {
       tab.interrupting = false;
       chatSetStage(tab, 'interrupted');
       chatAddNote(tab, '已中断');
+      logEvent('chat', 'error', { type: 'interrupted', ms: costMs });
     } else if (msg.is_error) {
       chatSetStage(tab, 'error');
       chatAddNote(tab, '执行出错：' + String(msg.result || msg.subtype || '未知错误').slice(0, 200));
+      chatStagePush(tab, 'error-raw', String(msg.result || msg.subtype || '未知错误').slice(0, 800));
+      logEvent('chat', 'error', { type: 'result-error', text: String(msg.result || msg.subtype || '').slice(0, 20000), ms: costMs });
     } else {
       chatSetStage(tab, 'done');
       chatStagePush(tab, 'done', CHAT_STAGES.done.title + '：' + CHAT_STAGES.done.desc);
+      let total = 0;
       if (wasBusy && msg.usage && typeof msg.usage === 'object') {
         const u = msg.usage;
-        const total = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
+        total = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
         chatAddNote(tab, (total / 1000000).toFixed(4) + 'M tokens');
       }
+      logEvent('chat', 'reply', { text: String(msg.result || '').slice(0, 20000), toolCount, ms: costMs, tokens: total });
     }
     tab.group = null;
     tab.blocks.clear();
@@ -154,8 +173,14 @@ ipc.onChatEvent((ev) => {
     tab.busy = false;
     tab.interrupting = false;
     if (wasBusy) {
-      if (!ev.silent) chatAddNote(tab, '会话进程已退出（code ' + ev.code + '）');
-      chatSetStage(tab, 'interrupted');
+      if (!ev.silent && ev.code !== 0) {
+        chatShowFatal(tab, tab.stderrText || ('claude 进程异常退出（code ' + ev.code + '）'));
+      } else if (!ev.silent) {
+        chatAddNote(tab, '会话进程已退出（code ' + ev.code + '）');
+        chatSetStage(tab, 'interrupted');
+      } else {
+        chatSetStage(tab, 'interrupted');
+      }
     }
     markDone(tab);
   } else if (ev.kind === 'interrupted') {
@@ -164,9 +189,18 @@ ipc.onChatEvent((ev) => {
     markDone(tab);
     chatSetStage(tab, 'interrupted');
     chatAddNote(tab, ev.killed ? '已强制停止' : '已中断');
+    logEvent('chat', 'error', { type: ev.killed ? 'force-stopped' : 'interrupted' });
   } else if (ev.kind === 'error') {
     tab.busy = false;
     chatSetStage(tab, 'error');
     chatAddNote(tab, '错误：' + ev.message);
+    logEvent('chat', 'error', { type: 'spawn', text: String(ev.message || '').slice(0, 20000) });
+  } else if (ev.kind === 'fatal') {
+    if (tab.stderrNote) {
+      tab.stderrNote.remove();
+      tab.stderrNote = null;
+    }
+    chatShowFatal(tab, ev.text);
+    logEvent('chat', 'error', { type: 'fatal', text: String(ev.text || '').slice(0, 20000) });
   }
 });

@@ -3136,6 +3136,20 @@ body.collapsed .tab span:first-child {
   background: var(--c-chat-grip, #d1d5db);
 }
 
+.chat-stage-item[data-stage='error'] {
+  color: var(--c-danger, #d64545);
+}
+
+.chat-stage-item[data-stage='error']::before {
+  background: var(--c-danger, #d64545);
+}
+
+.chat-stage-item[data-stage='error-raw'] {
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+
 .chat-stage-tool {
   cursor: pointer;
 }

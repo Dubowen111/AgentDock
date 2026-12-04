@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
 import { ipc } from '../core/ipc.js';
+import { logEvent } from '../core/diag/logger.js';
 import { showToast } from '../core/feedback.js';
 import { getPromptText, setPromptText } from '../prompt/input.js';
 import { activeTab, createChatTab, clearDone, markDone } from '../workspace/sessions.js';
@@ -39,6 +40,17 @@ export async function sendChatText(tab, text) {
     return;
   }
   if (res.sessionId) tab.sessionId = res.sessionId;
+  tab.turnStart = Date.now();
+  Promise.all([ipc.listModelVersions(), ipc.modelDefaults()]).then(([versions, defaults]) => {
+    logEvent('chat', 'user', {
+      text: value.slice(0, 20000),
+      profile: state.activeModelName || '',
+      model: (versions && versions.model) || '',
+      effort: (defaults && defaults.effort) || '',
+      sessionId: tab.sessionId || '',
+      cwd: tab.cwd || ''
+    });
+  }).catch(() => {});
 }
 
 export async function sendPrompt() {
