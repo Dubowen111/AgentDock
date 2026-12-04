@@ -257,5 +257,6 @@ module.exports = {
   pickIcon,
   editModel,
   defaults,
-  setDefaults
+  setDefaults,
+  modelDisplayName
 };

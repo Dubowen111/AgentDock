@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { sendToRenderer } = require('../state');
 const launcher = require('./launcher');
 const { readSettings } = require('./settings');
+const usage = require('./usage/tracker');
 
 const chatProcs = new Map();
 
@@ -70,6 +71,16 @@ function chatSpawn(entry, resumeId) {
       if (msg.type === 'system' && msg.subtype === 'init' && msg.session_id) {
         entry.sessionId = msg.session_id;
       }
+      if (msg.type === 'assistant' && msg.message && Array.isArray(msg.message.content)) {
+        for (const b of msg.message.content) {
+          if (b && b.type === 'tool_use') usage.onToolUse(entry, b, msg.parent_tool_use_id);
+        }
+      }
+      if (msg.type === 'user' && msg.message && Array.isArray(msg.message.content)) {
+        for (const b of msg.message.content) {
+          if (b && b.type === 'tool_result') usage.onToolResult(entry, b, msg.parent_tool_use_id);
+        }
+      }
       if (msg.type === 'result') {
         entry.awaitingResult = false;
         if (entry.interruptPending) {
@@ -77,6 +88,7 @@ function chatSpawn(entry, resumeId) {
           clearTimeout(entry.interruptTimer);
           entry.interruptTimer = null;
         }
+        usage.onResult(entry, msg);
       }
       chatSendTo(entry.id, { kind: 'msg', data: msg });
     }
@@ -93,6 +105,7 @@ function chatSpawn(entry, resumeId) {
           proc.kill();
         } catch (err) {}
       }
+      usage.onFatal(entry, entry.stderrBuf.trim().slice(-1200));
       chatSendTo(entry.id, { kind: 'fatal', text: entry.stderrBuf.trim().slice(-1200) });
       return;
     }
@@ -100,10 +113,12 @@ function chatSpawn(entry, resumeId) {
   });
   proc.on('error', (err) => {
     entry.proc = null;
+    usage.onExit(entry, 'spawn', false);
     chatSendTo(entry.id, { kind: 'error', message: err.message });
   });
   proc.on('exit', (code) => {
     if (entry.proc === proc) entry.proc = null;
+    usage.onExit(entry, code, !!proc.intentional);
     chatSendTo(entry.id, { kind: 'exit', code, silent: !!proc.intentional });
   });
   return null;
@@ -139,12 +154,14 @@ function send(payload) {
     return { ok: false, error: err.message };
   }
   entry.awaitingResult = true;
+  usage.onRequestBegin(entry);
   return { ok: true, sessionId: entry.sessionId };
 }
 
 function interrupt(id) {
   const entry = chatProcs.get(Number(id));
   if (!entry || !entry.proc) return { ok: false };
+  usage.onInterrupt(entry);
   entry.interruptPending = true;
   try {
     entry.proc.stdin.write(JSON.stringify({
