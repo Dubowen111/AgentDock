@@ -154,6 +154,7 @@
           <button class="settings-tab" data-tab="perf">性能</button>
           <button class="settings-tab" data-tab="appearance">个性化外观</button>
           <button class="settings-tab" data-tab="path">文件路径</button>
+          <button class="settings-tab" data-tab="usage">用量统计</button>
           <button class="settings-tab" data-tab="log">诊断日志</button>
         </div>
         <button id="settings-close" title="关闭">×</button>
@@ -423,6 +424,47 @@
             <input id="shot-dir" type="text" spellcheck="false" placeholder="截图临时存放路径（留空使用默认目录）" />
             <button id="shot-dir-pick">选择目录</button>
             <button id="shot-dir-save">保存</button>
+          </div>
+        </div>
+        <div id="settings-usage" class="settings-page hidden">
+          <div class="usage-toolbar">
+            <select id="usage-range" class="settings-select" aria-label="时间范围">
+              <option value="today">今天</option>
+              <option value="7d">最近 7 天</option>
+              <option value="30d">最近 30 天</option>
+              <option value="month">本月</option>
+            </select>
+            <select id="usage-provider" class="settings-select" aria-label="供应商"></select>
+            <select id="usage-model" class="settings-select" aria-label="模型"></select>
+            <button id="usage-reload" class="usage-btn">刷新统计</button>
+            <span id="usage-updated" class="usage-updated"></span>
+          </div>
+          <div class="settings-hint">本地统计基于 Claude Code CLI 最终返回的 usage 数据，预估费用依赖下方价格配置，与供应商官方账单可能存在差异；中断请求不计入成功率。</div>
+          <div id="usage-overview" class="usage-cards"></div>
+          <div class="settings-subtitle">每日 Token 趋势</div>
+          <div id="usage-chart" class="usage-chart"></div>
+          <div id="usage-legend" class="usage-legend"></div>
+          <div class="settings-subtitle">Token 分类统计</div>
+          <div id="usage-tokens" class="usage-cards"></div>
+          <div class="settings-subtitle">请求统计</div>
+          <div id="usage-requests" class="usage-cards"></div>
+          <div class="settings-subtitle">工具调用与 MCP 额度</div>
+          <div id="usage-tools"></div>
+          <div class="settings-subtitle">费用统计</div>
+          <div id="usage-cost"></div>
+          <div class="settings-subtitle">请求历史（最近 20 条）</div>
+          <div id="usage-history" class="usage-history"></div>
+          <div class="settings-subtitle">模型价格配置（每 100 万 Token 单价）</div>
+          <div class="settings-hint">价格为 0 且未配置的模型不估算费用。中转服务请按实际价格填写，不要套用官方价格。</div>
+          <div id="usage-pricing"></div>
+          <div class="settings-actions">
+            <button id="usage-pricing-save" class="usage-btn">保存价格</button>
+          </div>
+          <div class="settings-subtitle">额度预警阈值</div>
+          <div class="usage-thresholds">
+            <label>警告 ≤ <input id="usage-warn" type="number" min="1" max="50" step="1" /> %</label>
+            <label>严重不足 ≤ <input id="usage-danger" type="number" min="1" max="30" step="1" /> %</label>
+            <button id="usage-thresholds-save" class="usage-btn">保存阈值</button>
           </div>
         </div>
         <div id="settings-log" class="settings-page hidden">

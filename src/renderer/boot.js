@@ -17,6 +17,7 @@ import { refreshAllPanels, initFavoritesRatio, loadDrivesRoot, showImagePreview,
 import { normalizeTheme, normalizePoemFonts, filterAppearance, switchAppearanceScheme, saveAppearanceScheme, deleteAppearanceScheme, exportAppearanceScheme, importAppearanceScheme, onAppearanceImportFile, resetAppearance, saveAppearance } from './ui/appearance.js';
 import { showSettings, hideSettings, switchSettingsTab, showModelMenu, showSkillMenu, refreshModelChip, loadModels } from './ui/settings.js';
 import { initQuotaChip } from './ui/quota-chip.js';
+import { initUsagePanel } from './ui/usage-panel.js';
 import { initLayout, applyUiSizes, applyFontScale } from './ui/layout.js';
 import { handleCmdHintKey, hideCmdHint, refreshCmdHint } from './ui/cmd-hint.js';
 import { initDiagnostics } from './core/diag/hooks.js';
@@ -378,6 +379,7 @@ document.addEventListener('keydown', (e) => {
   await loadQuickCommands();
   refreshModelChip();
   initQuotaChip();
+  initUsagePanel();
   await loadHistory();
   await loadDrivesRoot();
 })();

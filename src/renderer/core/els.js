@@ -114,7 +114,26 @@ export const els = {
   appearanceReset: document.getElementById('appearance-reset'),
   appearanceList: document.getElementById('appearance-list'),
   appearanceSave: document.getElementById('appearance-save'),
-  appearanceStatus: document.getElementById('appearance-status')
+  appearanceStatus: document.getElementById('appearance-status'),
+  settingsUsage: document.getElementById('settings-usage'),
+  usageRange: document.getElementById('usage-range'),
+  usageProvider: document.getElementById('usage-provider'),
+  usageModel: document.getElementById('usage-model'),
+  usageReload: document.getElementById('usage-reload'),
+  usageUpdated: document.getElementById('usage-updated'),
+  usageOverview: document.getElementById('usage-overview'),
+  usageChart: document.getElementById('usage-chart'),
+  usageLegend: document.getElementById('usage-legend'),
+  usageTokens: document.getElementById('usage-tokens'),
+  usageRequests: document.getElementById('usage-requests'),
+  usageTools: document.getElementById('usage-tools'),
+  usageCost: document.getElementById('usage-cost'),
+  usageHistory: document.getElementById('usage-history'),
+  usagePricing: document.getElementById('usage-pricing'),
+  usagePricingSave: document.getElementById('usage-pricing-save'),
+  usageWarn: document.getElementById('usage-warn'),
+  usageDanger: document.getElementById('usage-danger'),
+  usageThresholdsSave: document.getElementById('usage-thresholds-save')
 };
 
 export const appEl = document.getElementById('app');
