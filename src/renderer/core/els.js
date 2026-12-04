@@ -10,6 +10,8 @@ export const els = {
   skillBtn: document.getElementById('skill-btn'),
   modelChip: document.getElementById('model-chip'),
   modelChipName: document.getElementById('model-chip-name'),
+  quotaChip: document.getElementById('quota-chip'),
+  quotaChipText: document.getElementById('quota-chip-text'),
   peekPanel: document.getElementById('peek-panel'),
   peekBody: document.getElementById('peek-body'),
   peekTitle: document.getElementById('peek-title'),

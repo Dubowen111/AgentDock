@@ -16,6 +16,7 @@ import { openFileTab, setMdOutlineWidth } from './files/tabs.js';
 import { refreshAllPanels, initFavoritesRatio, loadDrivesRoot, showImagePreview, openWith, renderFavorites } from './browse/browse.js';
 import { normalizeTheme, normalizePoemFonts, filterAppearance, switchAppearanceScheme, saveAppearanceScheme, deleteAppearanceScheme, exportAppearanceScheme, importAppearanceScheme, onAppearanceImportFile, resetAppearance, saveAppearance } from './ui/appearance.js';
 import { showSettings, hideSettings, switchSettingsTab, showModelMenu, showSkillMenu, refreshModelChip, loadModels } from './ui/settings.js';
+import { initQuotaChip } from './ui/quota-chip.js';
 import { initLayout, applyUiSizes, applyFontScale } from './ui/layout.js';
 import { handleCmdHintKey, hideCmdHint, refreshCmdHint } from './ui/cmd-hint.js';
 import { initDiagnostics } from './core/diag/hooks.js';
@@ -341,6 +342,7 @@ document.addEventListener('keydown', (e) => {
   state.modelAliases = settings.modelAliases || {};
   state.shotDir = settings.shotDir || '';
   state.modelIcons = settings.modelIcons || {};
+  if (settings.usageThresholds && typeof settings.usageThresholds === 'object') state.usageThresholds = settings.usageThresholds;
   state.poemFonts = normalizePoemFonts(settings.poemFonts);
   state.chatDetailsHeight = Number(settings.chatDetailsHeight) > 0 ? Math.round(Number(settings.chatDetailsHeight)) : 0;
   state.favorites = Array.isArray(settings.favorites) ? settings.favorites.filter((p) => typeof p === 'string' && p.trim()) : [];
@@ -375,6 +377,7 @@ document.addEventListener('keydown', (e) => {
   }
   await loadQuickCommands();
   refreshModelChip();
+  initQuotaChip();
   await loadHistory();
   await loadDrivesRoot();
 })();

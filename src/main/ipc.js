@@ -115,6 +115,16 @@ function register() {
 
   ipcMain.handle('usage:refresh-quota', () => usage.quota.getQuota(true));
 
+  ipcMain.handle('usage:query', (event, payload) => usage.query(payload));
+
+  ipcMain.handle('usage:history', (event, payload) => usage.history(payload));
+
+  ipcMain.handle('usage:get-pricing', () => usage.pricing.list());
+
+  ipcMain.handle('usage:save-pricing', (event, models) => usage.pricing.save(models));
+
+  ipcMain.handle('usage:providers', () => usage.providers.PROVIDERS);
+
   ipcMain.handle('chat:interrupt', (event, id) => chat.interrupt(id));
 
   ipcMain.on('chat:close', (event, id) => chat.close(id));

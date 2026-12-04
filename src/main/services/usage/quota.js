@@ -2,9 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 const { sendToRenderer } = require('../../state');
-const { CLAUDE_DIR } = require('../../paths');
-const { readJsonFile } = require('../../util/json');
-const { detectProvider } = require('./providers');
+const { readActiveConfig } = require('./providers');
 const zhipu = require('./providers/zhipu');
 
 const IS_TEST = process.argv.some((arg) => arg.startsWith('--remote-debugging-port'));
@@ -38,18 +36,21 @@ function persist() {
 }
 
 function readContext() {
-  const data = readJsonFile(path.join(CLAUDE_DIR, 'settings.json')) || {};
-  const env = data.env || {};
+  const cfg = readActiveConfig();
   return {
-    provider: detectProvider(env),
-    baseUrl: String(env.ANTHROPIC_BASE_URL || '').trim(),
-    apiKey: String(env.ANTHROPIC_AUTH_TOKEN || '').trim()
+    provider: cfg.provider,
+    profile: cfg.profile,
+    model: cfg.model,
+    baseUrl: cfg.baseUrl,
+    apiKey: cfg.apiKey
   };
 }
 
 function view(cached) {
   return {
     provider: cache ? cache.provider : '',
+    profile: cache ? cache.profile : '',
+    model: cache ? cache.model : '',
     quota: cache ? cache.quota : null,
     fetchedAt: cache ? cache.fetchedAt : 0,
     lastSuccessAt: cache ? cache.lastSuccessAt : 0,
@@ -69,6 +70,8 @@ async function getQuota(force) {
   if (!adapter || !adapter.supportsQuotaQuery) {
     cache = {
       provider: ctx.provider,
+      profile: ctx.profile,
+      model: ctx.model,
       quota: {
         provider: ctx.provider,
         quotaType: 'unsupported',
@@ -85,6 +88,8 @@ async function getQuota(force) {
   if (!ctx.baseUrl || !ctx.apiKey) {
     cache = {
       provider: ctx.provider,
+      profile: ctx.profile,
+      model: ctx.model,
       quota: {
         provider: ctx.provider,
         quotaType: 'unsupported',
@@ -106,6 +111,8 @@ async function getQuota(force) {
         quota.updatedAt = now;
         cache = {
           provider: ctx.provider,
+          profile: ctx.profile,
+          model: ctx.model,
           quota,
           fetchedAt: now,
           expiresAt: now + CACHE_TTL,
@@ -118,6 +125,8 @@ async function getQuota(force) {
         const prevSuccess = cache && cache.provider === ctx.provider ? cache.lastSuccessAt : 0;
         cache = {
           provider: ctx.provider,
+          profile: ctx.profile,
+          model: ctx.model,
           quota: prevQuota,
           fetchedAt: now,
           expiresAt: now + 30 * 1000,
@@ -132,6 +141,8 @@ async function getQuota(force) {
       const prevSuccess = cache && cache.provider === ctx.provider ? cache.lastSuccessAt : 0;
       cache = {
         provider: ctx.provider,
+        profile: ctx.profile,
+        model: ctx.model,
         quota: prevQuota,
         fetchedAt: now,
         expiresAt: now + 30 * 1000,

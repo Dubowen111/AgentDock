@@ -34,5 +34,6 @@ export const state = {
     compactWidth: { min: 1, max: 600 }
   },
   uiSizes: {},
+  usageThresholds: { warn: 15, danger: 5 },
   theme: { tokens: {}, schemes: {}, active: '' }
 };

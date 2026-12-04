@@ -39,7 +39,13 @@ function readActiveConfig() {
   const overrides = data.modelOverrides && typeof data.modelOverrides === 'object' ? data.modelOverrides : {};
   const model = (modelKey && overrides[modelKey]) || modelKey || env.ANTHROPIC_DEFAULT_OPUS_MODEL || env.ANTHROPIC_DEFAULT_SONNET_MODEL || env.ANTHROPIC_DEFAULT_HAIKU_MODEL || '';
   const profile = (readSettings().modelNames || {})['settings.json'] || modelDisplayName(data) || '';
-  return { provider: detectProvider(env), profile, model };
+  return {
+    provider: detectProvider(env),
+    profile,
+    model,
+    baseUrl: String(env.ANTHROPIC_BASE_URL || '').trim(),
+    apiKey: String(env.ANTHROPIC_AUTH_TOKEN || '').trim()
+  };
 }
 
 module.exports = { PROVIDERS, detectProvider, readActiveConfig };
