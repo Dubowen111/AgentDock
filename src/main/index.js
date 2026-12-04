@@ -28,5 +28,6 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   chat.killAll();
+  usage.quota.stopAutoRefresh();
   app.quit();
 });

@@ -59,5 +59,8 @@ contextBridge.exposeInMainWorld('api', {
   chatSend: (payload) => ipcRenderer.invoke('chat:send', payload),
   chatInterrupt: (id) => ipcRenderer.invoke('chat:interrupt', id),
   chatClose: (id) => ipcRenderer.send('chat:close', id),
-  onChatEvent: (cb) => ipcRenderer.on('chat:event', (event, payload) => cb(payload))
+  onChatEvent: (cb) => ipcRenderer.on('chat:event', (event, payload) => cb(payload)),
+  usageQuota: () => ipcRenderer.invoke('usage:get-quota'),
+  usageRefreshQuota: () => ipcRenderer.invoke('usage:refresh-quota'),
+  onUsageQuota: (cb) => ipcRenderer.on('usage:quota', (event, payload) => cb(payload))
 });

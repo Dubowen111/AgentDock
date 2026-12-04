@@ -8,6 +8,7 @@ const models = require('./services/models');
 const poems = require('./services/poems');
 const skills = require('./services/skills');
 const chat = require('./services/chat');
+const usage = require('./services/usage');
 const { state, sendToRenderer } = require('./state');
 const mainWindowApi = require('./windows/main-window');
 const compact = require('./windows/compact');
@@ -80,9 +81,17 @@ function register() {
 
   ipcMain.handle('models:versions', () => models.listModelVersions());
 
-  ipcMain.handle('models:set-version', (event, key) => models.setModelVersion(key));
+  ipcMain.handle('models:set-version', (event, key) => {
+    const res = models.setModelVersion(key);
+    usage.quota.invalidate();
+    return res;
+  });
 
-  ipcMain.handle('models:apply', (event, file) => models.applyModel(file));
+  ipcMain.handle('models:apply', (event, file) => {
+    const res = models.applyModel(file);
+    usage.quota.invalidate();
+    return res;
+  });
 
   ipcMain.handle('models:create', (event, name) => models.createModel(name));
 
@@ -101,6 +110,10 @@ function register() {
   ipcMain.handle('skills:list', () => skills.list());
 
   ipcMain.handle('chat:send', (event, payload) => chat.send(payload));
+
+  ipcMain.handle('usage:get-quota', () => usage.quota.getQuota(false));
+
+  ipcMain.handle('usage:refresh-quota', () => usage.quota.getQuota(true));
 
   ipcMain.handle('chat:interrupt', (event, id) => chat.interrupt(id));
 
