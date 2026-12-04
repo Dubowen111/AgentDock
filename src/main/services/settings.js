@@ -4,7 +4,7 @@ const { app } = require('electron');
 
 function migrateUserData() {
   const oldDir = path.join(app.getPath('appData'), 'my-claude-cli');
-  const newDir = path.join(app.getPath('appData'), 'inkdesk');
+  const newDir = path.join(app.getPath('appData'), 'agentdock');
   if (fs.existsSync(newDir) || !fs.existsSync(oldDir)) return;
   try {
     fs.mkdirSync(newDir, { recursive: true });

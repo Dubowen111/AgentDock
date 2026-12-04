@@ -73,8 +73,8 @@ const value = (r.result && r.result.result && r.result.result.value) || null;
 
 const checks = [];
 const push = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
-push('page title', !!value && value.title === 'Inkdesk', value && value.title);
-push('titlebar text', !!value && value.titlebar.trim() === 'Inkdesk', value && value.titlebar);
+push('page title', !!value && value.title === 'AgentDock', value && value.title);
+push('titlebar text', !!value && value.titlebar.trim() === 'AgentDock', value && value.titlebar);
 push('window.api', !!value && value.api);
 push('api method count', !!value && value.apiCount >= 50, value && value.apiCount);
 push('api methods', !!value && value.apiMethods);

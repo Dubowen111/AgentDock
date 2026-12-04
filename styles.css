@@ -1908,6 +1908,20 @@ body.collapsed.peek-open.peek-left #tabbar {
   cursor: pointer;
 }
 
+.prompt-path-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: text-bottom;
+  margin: 0 3px 0 1px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--c-text-2, #626a78);
+}
+
+.prompt-path-icon:hover {
+  color: var(--c-accent, #5b5bd6);
+}
+
 #img-preview {
   position: fixed;
   inset: 0;

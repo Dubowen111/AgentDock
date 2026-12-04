@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const port = process.env.CDP_PORT || process.argv[2] || '9333';
 const base = `http://127.0.0.1:${port}`;
-const settingsPath = process.env.APPDATA ? `${process.env.APPDATA}\\inkdesk\\settings.json` : null;
+const settingsPath = process.env.APPDATA ? `${process.env.APPDATA}\\agentdock\\settings.json` : null;
 let settingsBefore = null;
 try {
   if (settingsPath) settingsBefore = fs.readFileSync(settingsPath);

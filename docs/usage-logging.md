@@ -21,7 +21,7 @@
                                   └──────────────┘        │     resize 事件   │
                                                           └────────┬─────────┘
                                                                    ▼
-                                              %APPDATA%\inkdesk\logs\usage-YYYYMMDD.jsonl
+                                              %APPDATA%\agentdock\logs\usage-YYYYMMDD.jsonl
 ```
 
 渲染层每 500ms 或队列满时批量发送，避免每条日志一次 IPC。主进程用追加写队列串行落盘，避免并发写坏文件。
@@ -62,8 +62,8 @@
 
 ## 4. 日志位置与命名
 
-- 正常使用：`%APPDATA%\inkdesk\logs\usage-YYYYMMDD.jsonl`
-- 带 `--remote-debugging-port` 启动的测试实例：`%APPDATA%\inkdesk\logs\test\usage-YYYYMMDD.jsonl`（避免测试数据混进真实日志）
+- 正常使用：`%APPDATA%\agentdock\logs\usage-YYYYMMDD.jsonl`
+- 带 `--remote-debugging-port` 启动的测试实例：`%APPDATA%\agentdock\logs\test\usage-YYYYMMDD.jsonl`（避免测试数据混进真实日志）
 - 按天一个文件，自动删除 7 天前的文件
 - 单日文件超过 50MB 后自动丢弃 `motion` 帧（其余事件保留），并写一条 `log/degraded` 记录
 
@@ -124,7 +124,7 @@
 
 > 注意：设置页切换开关会写入 `settings.json`，会改变该文件的 MD5。自动化测试不应触碰这个开关。
 
-调试钩子：控制台执行 `window.__inkdeskDiag.setEnabled(false)` 可临时关闭（不写 `settings.json`），`setEnabled(true)` 恢复。该钩子随诊断系统一起删除。
+调试钩子：控制台执行 `window.__agentdockDiag.setEnabled(false)` 可临时关闭（不写 `settings.json`），`setEnabled(true)` 恢复。该钩子随诊断系统一起删除。
 
 ## 7. 性能与体积
 
@@ -139,7 +139,7 @@
 node scripts/log-summary.mjs
 
 # 指定文件
-node scripts/log-summary.mjs --file "C:\Users\DBW\AppData\Roaming\inkdesk\logs\usage-20261130.jsonl"
+node scripts/log-summary.mjs --file "C:\Users\DBW\AppData\Roaming\agentdock\logs\usage-20261130.jsonl"
 
 # 只看某个时间点前后 90 秒（复现问题后按时间找）
 node scripts/log-summary.mjs --around 21:55:30
@@ -197,7 +197,7 @@ node scripts/log-summary.mjs --max 200
 ### 第一步：关闭
 
 - 设置页「诊断日志」取消勾选，或把 `settings.json` 的 `logging.enabled` 设为 `false`。
-- 确认不再需要后，删除 `%APPDATA%\inkdesk\logs` 目录。
+- 确认不再需要后，删除 `%APPDATA%\agentdock\logs` 目录。
 
 ### 第二步：删除业务接点
 

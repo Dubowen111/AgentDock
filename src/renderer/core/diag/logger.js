@@ -132,7 +132,7 @@ export function initLogger(logging) {
   updateConfig(logging);
   if (logging && logging.enabled === false) config.enabled = false;
   try {
-    window.__inkdeskDiag = { setEnabled, flush, getConfig };
+    window.__agentdockDiag = { setEnabled, flush, getConfig };
   } catch (err) {}
   if (!config.enabled) return;
   startFlush();

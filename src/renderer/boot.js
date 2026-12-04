@@ -240,35 +240,14 @@ els.prompt.addEventListener('click', async (e) => {
     promptThumbTimer = setTimeout(() => showImagePreview(file), 230);
     return;
   }
-  const sel = window.getSelection();
-  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
-  let node = sel.anchorNode;
-  let off = sel.anchorOffset;
-  if (!node || !els.prompt.contains(node)) return;
-  if (node.nodeType === 1) {
-    const child = node.childNodes[Math.max(0, off - 1)];
-    if (child && child.nodeType === 3) {
-      node = child;
-      off = child.nodeValue.length;
+  const icon = e.target && e.target.closest ? e.target.closest('.prompt-path-icon') : null;
+  if (icon && icon.dataset.path) {
+    const info = await ipc.probePath(icon.dataset.path);
+    if (info && info.exists) {
+      if (info.isImage) showImagePreview(icon.dataset.path);
+      else openWith(icon.dataset.path, 'explorer');
     }
   }
-  if (node.nodeType !== 3) return;
-  const text = node.nodeValue || '';
-  let token = '';
-  const quoted = [...text.matchAll(/"([^"]+)"/g)].find((m) => off > m.index && off <= m.index + m[0].length);
-  if (quoted) token = quoted[1];
-  else {
-    let s = off;
-    let t = off;
-    while (s > 0 && !/[\s"]/.test(text[s - 1])) s--;
-    while (t < text.length && !/[\s"]/.test(text[t])) t++;
-    token = text.slice(s, t);
-  }
-  if (!token || !/[\\/]/.test(token)) return;
-  const info = await ipc.probePath(token);
-  if (!info || !info.exists) return;
-  if (info.isImage) showImagePreview(token);
-  else openWith(token, 'explorer');
 });
 els.prompt.addEventListener('dblclick', (e) => {
   const thumb = e.target && e.target.closest ? e.target.closest('.prompt-thumb') : null;
@@ -278,7 +257,7 @@ els.prompt.addEventListener('dblclick', (e) => {
 });
 els.prompt.addEventListener('input', () => {
   const txt = getPromptText();
-  if (!txt.trim() && !els.prompt.querySelector('.prompt-thumb') && els.prompt.innerHTML) els.prompt.innerHTML = '';
+  if (!txt.trim() && !els.prompt.querySelector('.prompt-thumb, .prompt-path-icon') && els.prompt.innerHTML) els.prompt.innerHTML = '';
 });
 
 els.prompt.addEventListener('input', refreshCmdHint);

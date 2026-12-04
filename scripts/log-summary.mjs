@@ -11,7 +11,7 @@ const testMode = args.includes('--test');
 const chainFilter = argValue('--chain');
 const around = argValue('--around');
 const maxTimeline = Number(argValue('--max')) || 120;
-const logsDir = path.join(process.env.APPDATA || '', 'inkdesk', 'logs', testMode ? 'test' : '');
+const logsDir = path.join(process.env.APPDATA || '', 'agentdock', 'logs', testMode ? 'test' : '');
 
 function pickFile() {
   const explicit = argValue('--file');

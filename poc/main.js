@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 
-const CWD = 'C:/MY_Code/MyClaudeCli';
+const CWD = 'C:/MY_Code/AgentDock';
 const PROJECT_DIR = path.join(os.homedir(), '.claude', 'projects', CWD.replace(/[^a-zA-Z0-9]/g, '-'));
 const SESSIONS_FILE = path.join(__dirname, 'sessions.json');
 

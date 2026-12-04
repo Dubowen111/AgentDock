@@ -1,7 +1,7 @@
 {
-  "name": "inkdesk",
+  "name": "agentdock",
   "version": "1.0.0",
-  "description": "Inkdesk · Claude Code 桌面工作台",
+  "description": "AgentDock · Claude Code 桌面工作台",
   "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
@@ -14,8 +14,8 @@
     "predist": "npm run build:renderer"
   },
   "build": {
-    "appId": "com.dbw.inkdesk",
-    "productName": "Inkdesk",
+    "appId": "com.dbw.agentdock",
+    "productName": "AgentDock",
     "directories": {
       "output": "dist"
     },
@@ -46,7 +46,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Inkdesk",
+      "shortcutName": "AgentDock",
       "installerLanguages": [
         "zh_CN"
       ],

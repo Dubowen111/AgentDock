@@ -14,6 +14,7 @@ export function getPromptText() {
       out += '"' + (node.dataset.path || '') + '"';
       return;
     }
+    if (node.classList && node.classList.contains('prompt-path-icon')) return;
     if (node.tagName === 'BR') {
       out += '\n';
       return;
@@ -99,15 +100,41 @@ export function makePromptThumb(p) {
   return img;
 }
 
+export function makePathIcon(p) {
+  const icon = document.createElement('span');
+  icon.className = 'prompt-path-icon';
+  icon.contentEditable = false;
+  icon.dataset.path = p;
+  icon.title = p;
+  icon.draggable = false;
+  icon.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3.5 1.5h5.5l3.5 3.5v9.5h-9z"></path><path d="M9 1.5v3.5h3.5"></path></svg>';
+  return icon;
+}
+
+export function insertPathWithIcon(p, raw) {
+  els.prompt.focus();
+  const r = promptRange();
+  if (r && r.startContainer.nodeType === 3 && r.startOffset > 0) {
+    const t = r.startContainer.nodeValue;
+    if (!/\s/.test(t[r.startOffset - 1])) insertPromptNode(document.createTextNode(' '));
+  }
+  insertPromptNode(makePathIcon(p));
+  insertPromptNode(document.createTextNode(raw));
+}
+
 export async function insertText(text) {
   els.prompt.focus();
   const raw = String(text);
   const m = raw.match(/^"(.+)"$/);
   const candidate = m ? m[1] : raw.trim();
-  if (candidate && !/\s/.test(candidate) && isImagePath(candidate)) {
+  if (candidate && !/\s/.test(candidate) && (isImagePath(candidate) || /[\\/]/.test(candidate))) {
     const info = await ipc.probePath(candidate);
     if (info && info.exists && info.isImage) {
       insertPromptNode(makePromptThumb(candidate));
+      return;
+    }
+    if (info && info.exists) {
+      insertPathWithIcon(candidate, raw);
       return;
     }
   }
@@ -116,11 +143,15 @@ export async function insertText(text) {
 
 export async function insertPromptText(text) {
   const raw = String(text || '').trim();
-  if (isImagePath(raw)) {
+  if (raw && !/\s/.test(raw) && (isImagePath(raw) || /[\\/]/.test(raw))) {
     const info = await ipc.probePath(raw);
     if (info && info.exists && info.isImage) {
       els.prompt.focus();
       insertPromptNode(makePromptThumb(raw));
+      return;
+    }
+    if (info && info.exists) {
+      insertPathWithIcon(raw, raw);
       return;
     }
   }

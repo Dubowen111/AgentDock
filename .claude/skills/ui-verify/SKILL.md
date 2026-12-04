@@ -1,18 +1,18 @@
 ---
 name: ui-verify
-description: MyClaudeCli（本项目）界面改动后在真实应用里做 CDP 验证的固定流程。改完 src/renderer 或 index.html/styles.css 后必用。
+description: AgentDock（本项目）界面改动后在真实应用里做 CDP 验证的固定流程。改完 src/renderer 或 index.html/styles.css 后必用。
 ---
 
-# MyClaudeCli 界面 CDP 验证
+# AgentDock 界面 CDP 验证
 
-对 MyClaudeCli 的界面改动做真实验证：隐藏桌面启动实例 → 连 CDP 检查 DOM/行为/落盘 → 清理现场。
+对 AgentDock 的界面改动做真实验证：隐藏桌面启动实例 → 连 CDP 检查 DOM/行为/落盘 → 清理现场。
 
 ## 前置：先构建
 
 渲染层跑的是 esbuild 产物 `build/renderer.js`，改了 `src/renderer/**` 必须先重建，否则验证的是旧代码（症状：新 HTML + 旧 JS 行为）：
 
 ```
-cd C:\MY_Code\MyClaudeCli && npx esbuild renderer.js --bundle --format=iife --target=chrome130 --sourcemap --outfile=build/renderer.js
+cd C:\MY_Code\AgentDock && npx esbuild renderer.js --bundle --format=iife --target=chrome130 --sourcemap --outfile=build/renderer.js
 ```
 
 ## 启动测试实例（隐藏桌面，不打扰用户）
@@ -22,7 +22,7 @@ cd C:\MY_Code\MyClaudeCli && npx esbuild renderer.js --bundle --format=iife --ta
 3. 启动（run_in_background，脚本会阻塞等待子进程）：
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File "C:\MY_Code\MyClaudeCli\Claude临时文件\private_desktop_launch.ps1" -Exe "C:\MY_Code\MyClaudeCli\node_modules\electron\dist\electron.exe" -WorkDir "C:\MY_Code\MyClaudeCli" --remote-debugging-port=9334 .
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\MY_Code\AgentDock\Claude临时文件\private_desktop_launch.ps1" -Exe "C:\MY_Code\AgentDock\node_modules\electron\dist\electron.exe" -WorkDir "C:\MY_Code\AgentDock" --remote-debugging-port=9334 .
 ```
 
 ## 写检查脚本
