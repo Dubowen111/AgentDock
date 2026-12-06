@@ -3798,6 +3798,15 @@ body.collapsed .tab span:first-child {
   text-align: center;
 }
 
+.chat-cli-note {
+  white-space: pre-wrap;
+  font-family: Consolas, 'Courier New', monospace;
+  text-align: left;
+  padding: 8px 12px;
+  background: var(--c-chat-cli-bg, rgba(127, 127, 127, 0.08));
+  border-radius: 8px;
+}
+
 .history-list .session-item {
   display: flex;
   align-items: flex-start;

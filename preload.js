@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('api', {
   logClear: () => ipcRenderer.invoke('log:clear'),
   logOpen: () => ipcRenderer.invoke('log:open'),
   chatSend: (payload) => ipcRenderer.invoke('chat:send', payload),
+  slashRun: (payload) => ipcRenderer.invoke('slash:run', payload),
   chatInterrupt: (id) => ipcRenderer.invoke('chat:interrupt', id),
   chatClose: (id) => ipcRenderer.send('chat:close', id),
   onChatEvent: (cb) => ipcRenderer.on('chat:event', (event, payload) => cb(payload)),

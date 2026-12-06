@@ -4,12 +4,30 @@ import { logEvent } from '../core/diag/logger.js';
 import { showToast } from '../core/feedback.js';
 import { getPromptText, setPromptText } from '../prompt/input.js';
 import { activeTab, createChatTab, clearDone, markDone } from '../workspace/sessions.js';
-import { chatAddUser, chatAddGroup, chatProgressEnsure, chatSetStage, chatScroll, chatAddNote } from './render.js';
+import { chatAddUser, chatAddGroup, chatProgressEnsure, chatSetStage, chatScroll, chatAddNote, chatAddCliNote } from './render.js';
+
+async function handleSlash(tab, text) {
+  if (!text.startsWith('/')) return false;
+  if (text === '/clear' || text.startsWith('/clear ')) {
+    chatAddUser(tab, text);
+    tab.sessionId = null;
+    ipc.chatClose(tab.clientId);
+    chatAddNote(tab, '已清空上下文，开始全新对话。');
+    return true;
+  }
+  const res = await ipc.slashRun({ id: tab.clientId, cwd: tab.cwd, text });
+  if (!res || !res.handled) return false;
+  chatAddUser(tab, text);
+  chatAddCliNote(tab, res.output || '(无输出)');
+  return true;
+}
 
 export async function sendChatPrompt(tab) {
   const text = getPromptText().trim();
   if (!text) return;
   setPromptText('');
+  const handled = await handleSlash(tab, text);
+  if (handled) return;
   await sendChatText(tab, text);
 }
 

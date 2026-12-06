@@ -1,6 +1,6 @@
 import { els } from '../core/els.js';
 import { state } from '../core/state.js';
-import { BUILTIN_COMMANDS } from '../core/constants.js';
+import { BUILTIN_COMMANDS, SUBCOMMANDS } from '../core/constants.js';
 import { getPromptText, setPromptText } from '../prompt/input.js';
 
 let cmdHintIndex = -1;
@@ -16,7 +16,7 @@ export function handleCmdHintKey(e) {
   }
   if ((e.key === 'Enter' || e.key === 'Tab') && cmdHintIndex >= 0 && rows[cmdHintIndex]) {
     e.preventDefault();
-    applyCmdHint(rows[cmdHintIndex].querySelector('.cmd-name').textContent);
+    applyCmdHint(rows[cmdHintIndex]);
     return true;
   }
   if (e.key === 'Escape') {
@@ -42,8 +42,56 @@ export function hideCmdHint() {
   cmdHintIndex = -1;
 }
 
+function showCmdHint(rows, buildRow) {
+  els.cmdHint.innerHTML = '';
+  rows.slice(0, 12).forEach((pair, idx) => {
+    const row = document.createElement('div');
+    row.className = 'cmd-hint-row' + (idx === cmdHintIndex ? ' active' : '');
+    buildRow(row, pair);
+    row.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      applyCmdHint(row);
+    });
+    els.cmdHint.appendChild(row);
+  });
+  els.cmdHint.style.bottom = els.prompt.offsetHeight + 22 + 'px';
+  els.cmdHint.classList.remove('hidden');
+}
+
+function renderSub(root, value) {
+  const rest = value.slice(root.length + 1);
+  const tokens = rest.split(/\s+/);
+  const partial = tokens.pop() || '';
+  const base = tokens.filter(Boolean).join(' ');
+  const prefix = base ? base + ' ' + partial : partial;
+  const matches = (SUBCOMMANDS[root] || []).filter((pair) => pair[0].startsWith(prefix));
+  if (!matches.length) {
+    hideCmdHint();
+    return;
+  }
+  showCmdHint(matches, (row, pair) => {
+    row.dataset.root = root;
+    row.dataset.fill = pair[0];
+    const name = document.createElement('span');
+    name.className = 'cmd-name';
+    name.textContent = pair[0];
+    const desc = document.createElement('span');
+    desc.className = 'cmd-desc';
+    desc.textContent = pair[1];
+    row.append(name, desc);
+  });
+}
+
 function renderCmdHint() {
   const value = getPromptText();
+  const subRoot = Object.keys(SUBCOMMANDS).find((root) => {
+    const v = value.toLowerCase();
+    return v === root || v.startsWith(root + ' ') || v.startsWith(root + '\n');
+  });
+  if (subRoot && /^[\s\S]*\s/.test(value.slice(subRoot.length))) {
+    renderSub(subRoot, value);
+    return;
+  }
   if (!/^\/\S*$/.test(value) || value.length < 2) {
     hideCmdHint();
     return;
@@ -54,10 +102,8 @@ function renderCmdHint() {
     hideCmdHint();
     return;
   }
-  els.cmdHint.innerHTML = '';
-  matches.slice(0, 12).forEach((pair, idx) => {
-    const row = document.createElement('div');
-    row.className = 'cmd-hint-row' + (idx === cmdHintIndex ? ' active' : '');
+  showCmdHint(matches, (row, pair) => {
+    row.dataset.cmd = pair[0];
     const name = document.createElement('span');
     name.className = 'cmd-name';
     name.textContent = pair[0];
@@ -65,18 +111,16 @@ function renderCmdHint() {
     desc.className = 'cmd-desc';
     desc.textContent = pair[1];
     row.append(name, desc);
-    row.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      applyCmdHint(pair[0]);
-    });
-    els.cmdHint.appendChild(row);
   });
-  els.cmdHint.style.bottom = els.prompt.offsetHeight + 22 + 'px';
-  els.cmdHint.classList.remove('hidden');
 }
 
-function applyCmdHint(cmd) {
-  setPromptText(cmd + ' ');
+function applyCmdHint(row) {
+  if (row.dataset && row.dataset.fill) {
+    setPromptText('/' + row.dataset.root + ' ' + row.dataset.fill + ' ');
+  } else {
+    const cmd = typeof row === 'string' ? row : row.dataset.cmd;
+    setPromptText(cmd + ' ');
+  }
   hideCmdHint();
   els.prompt.focus();
   const r = document.createRange();

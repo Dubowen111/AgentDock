@@ -17,6 +17,14 @@ export function chatAddNote(tab, text) {
   chatScroll(tab);
 }
 
+export function chatAddCliNote(tab, text) {
+  const d = document.createElement('div');
+  d.className = 'chat-note chat-cli-note';
+  d.textContent = text;
+  tab.log.appendChild(d);
+  chatScroll(tab);
+}
+
 export function chatAddUser(tab, text) {
   const empty = tab.log.querySelector('.chat-empty');
   if (empty) empty.remove();

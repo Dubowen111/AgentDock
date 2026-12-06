@@ -8,6 +8,7 @@ const models = require('./services/models');
 const poems = require('./services/poems');
 const skills = require('./services/skills');
 const chat = require('./services/chat');
+const slash = require('./services/slash');
 const usage = require('./services/usage');
 const { state, sendToRenderer } = require('./state');
 const mainWindowApi = require('./windows/main-window');
@@ -110,6 +111,8 @@ function register() {
   ipcMain.handle('skills:list', () => skills.list());
 
   ipcMain.handle('chat:send', (event, payload) => chat.send(payload));
+
+  ipcMain.handle('slash:run', (event, payload) => slash.run(payload));
 
   ipcMain.handle('usage:get-quota', () => usage.quota.getQuota(false));
 

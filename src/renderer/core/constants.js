@@ -72,6 +72,7 @@ export const BUILTIN_COMMANDS = [
   ['/review', '审查当前代码变更'],
   ['/memory', '查看与编辑记忆文件'],
   ['/agents', '管理子代理'],
+  ['/plugin', '管理插件与插件市场'],
   ['/mcp', '管理 MCP 服务器'],
   ['/permissions', '管理工具权限'],
   ['/resume', '恢复之前的会话'],
@@ -84,3 +85,20 @@ export const BUILTIN_COMMANDS = [
   ['/logout', '退出账户'],
   ['/bug', '提交问题报告']
 ];
+
+export const SUBCOMMANDS = {
+  '/plugin': [
+    ['marketplace add', '添加插件市场，后接 GitHub 仓库/URL/路径'],
+    ['marketplace list', '列出已配置的插件市场'],
+    ['marketplace remove', '移除插件市场，后接名称'],
+    ['marketplace update', '更新插件市场，可省略名称'],
+    ['enable', '启用插件，后接插件名'],
+    ['disable', '禁用插件，后接插件名'],
+    ['details', '查看插件详情，后接插件名']
+  ],
+  '/mcp': [
+    ['add', '添加 MCP 服务器'],
+    ['list', '列出 MCP 服务器'],
+    ['remove', '移除 MCP 服务器']
+  ]
+};
