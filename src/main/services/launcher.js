@@ -143,7 +143,7 @@ function openClaudeWt(target, admin, notify) {
   const run = claude && claude.toLowerCase().endsWith('.exe') ? '& ' + psQuote(claude) : 'claude';
   if (!admin) {
     try {
-      const child = spawn('wt.exe', ['-d', dir, 'powershell.exe', '-NoExit', '-Command', run], { detached: true, stdio: 'ignore', windowsHide: true });
+      const child = spawn('wt.exe', ['-w', 'new', '-d', dir, 'powershell.exe', '-NoExit', '-Command', run], { detached: true, stdio: 'ignore' });
       child.on('error', (err) => notify('notice', '打开 Windows Terminal 失败: ' + err.message));
       child.unref();
       return { ok: true };
@@ -151,7 +151,7 @@ function openClaudeWt(target, admin, notify) {
       return { ok: false, error: err.message };
     }
   }
-  const list = ['-d', dir, 'powershell.exe', '-NoExit', '-Command', run].map(psQuote).join(',');
+  const list = ['-w', 'new', '-d', dir, 'powershell.exe', '-NoExit', '-Command', run].map(psQuote).join(',');
   const command = "Start-Process -FilePath 'wt.exe' -ArgumentList @(" + list + ') -Verb RunAs';
   try {
     const child = spawn('powershell.exe', ['-NoProfile', '-Command', command], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
