@@ -59,10 +59,14 @@
       <aside class="side-col">
         <div class="col-head">
           <span>全局历史</span>
+          <div class="history-mode" id="history-mode">
+            <button class="history-mode-btn" data-mode="conversation" title="按对话显示全部历史">对话</button>
+            <button class="history-mode-btn active" data-mode="directory" title="按项目目录显示历史">目录</button>
+          </div>
           <span class="col-count" id="global-count">0</span>
         </div>
         <div class="history-search-wrap">
-          <input id="global-search" class="history-search" type="text" placeholder="搜索全局对话" spellcheck="false" />
+          <input id="global-search" class="history-search" type="text" placeholder="搜索项目目录" spellcheck="false" />
         </div>
         <ul id="global-history" class="history-list col-list"></ul>
       </aside>

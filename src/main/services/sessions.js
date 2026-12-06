@@ -92,6 +92,17 @@ function listSessionsIn(dir) {
   return out;
 }
 
+const metaCache = new Map();
+
+function readSessionMetaCached(full, size, mtime) {
+  const hit = metaCache.get(full);
+  if (hit && hit.size === size && hit.mtime === mtime) return hit;
+  const meta = readSessionMeta(full, size);
+  const next = { size, mtime, title: meta.title, cwd: meta.cwd };
+  metaCache.set(full, next);
+  return next;
+}
+
 function listAllSessions() {
   const root = projectsRoot();
   let dirs = [];
@@ -101,6 +112,7 @@ function listAllSessions() {
     return { cwd: process.cwd(), sessions: [] };
   }
   const sessions = [];
+  const seen = new Set();
   for (const d of dirs) {
     const dir = path.join(root, d);
     let st;
@@ -110,9 +122,10 @@ function listAllSessions() {
       continue;
     }
     if (!st.isDirectory()) continue;
-    const list = listSessionsIn(dir).sort((a, b) => b.mtime - a.mtime).slice(0, 60);
+    const list = listSessionsIn(dir).sort((a, b) => b.mtime - a.mtime);
     for (const sess of list) {
-      const meta = readSessionMeta(sess.file, sess.size);
+      seen.add(sess.file);
+      const meta = readSessionMetaCached(sess.file, sess.size, sess.mtime);
       sessions.push({
         id: sess.id,
         key: d,
@@ -122,8 +135,11 @@ function listAllSessions() {
       });
     }
   }
+  for (const file of metaCache.keys()) {
+    if (!seen.has(file)) metaCache.delete(file);
+  }
   sessions.sort((a, b) => b.mtime - a.mtime);
-  return { cwd: process.cwd(), sessions: sessions.slice(0, 300) };
+  return { cwd: process.cwd(), sessions };
 }
 
 function sessionResultText(content) {

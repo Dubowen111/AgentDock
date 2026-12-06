@@ -22,6 +22,8 @@ export const state = {
   poems: [],
   poemIndex: 0,
   sessions: [],
+  historyMode: 'directory',
+  selectedHistoryFolder: null,
   fontScale: 1,
   peekWidth: 0,
   peekHeight: 0,

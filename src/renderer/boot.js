@@ -3,7 +3,7 @@ import { els } from './core/els.js';
 import { state } from './core/state.js';
 import { showToast } from './core/feedback.js';
 import { mergeRanges, mergeUiSizes } from './core/format.js';
-import { activeTab, createChatTab, updateWelcomeVisibility, renderCurrentHistory, renderGlobalHistory, loadHistory } from './workspace/sessions.js';
+import { activeTab, createChatTab, updateWelcomeVisibility, renderCurrentHistory, renderGlobalHistory, loadHistory, setHistoryMode, applyHistoryMode } from './workspace/sessions.js';
 import { openPeek, closePeek, schedulePeekClose, cancelPeekClose } from './workspace/peek.js';
 import { buildWelcomePage, fitPoemCard, rotatePoem, applyPoemFonts, initPoemFontSelects, bindPoemFontSelect } from './workspace/welcome.js';
 import { getPromptText, setPromptText } from './prompt/input.js';
@@ -58,6 +58,9 @@ els.refresh.addEventListener('click', () => {
 });
 els.globalSearch.addEventListener('input', renderGlobalHistory);
 els.currentSearch.addEventListener('input', renderCurrentHistory);
+for (const btn of els.historyMode.querySelectorAll('.history-mode-btn')) {
+  btn.addEventListener('click', () => setHistoryMode(btn.dataset.mode));
+}
 for (const input of [els.globalSearch, els.currentSearch]) {
   input.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -380,6 +383,8 @@ document.addEventListener('keydown', (e) => {
   refreshModelChip();
   initQuotaChip();
   initUsagePanel();
+  state.historyMode = settings.historyMode === 'conversation' ? 'conversation' : 'directory';
+  applyHistoryMode();
   await loadHistory();
   await loadDrivesRoot();
 })();

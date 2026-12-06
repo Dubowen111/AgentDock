@@ -82,6 +82,42 @@ export function projectKeyOf(cwd) {
   return String(cwd || '').replace(/[^a-zA-Z0-9]/g, '-');
 }
 
+export function groupSessionsByProject(sessions) {
+  const map = new Map();
+  for (const s of sessions) {
+    let g = map.get(s.key);
+    if (!g) {
+      g = { key: s.key, cwd: '', fallbackCwd: '', cwdMtime: -1, fallbackMtime: -1, latestMtime: 0, sessions: [] };
+      map.set(s.key, g);
+    }
+    g.sessions.push(s);
+    if (s.mtime > g.latestMtime) g.latestMtime = s.mtime;
+    if (!s.cwd) continue;
+    const matched = projectKeyOf(s.cwd).toLowerCase() === String(s.key).toLowerCase();
+    if (matched && s.mtime > g.cwdMtime) {
+      g.cwdMtime = s.mtime;
+      g.cwd = s.cwd;
+    } else if (!matched && s.mtime > g.fallbackMtime) {
+      g.fallbackMtime = s.mtime;
+      g.fallbackCwd = s.cwd;
+    }
+  }
+  const groups = [];
+  for (const g of map.values()) {
+    const cwd = g.cwd || g.fallbackCwd;
+    groups.push({
+      key: g.key,
+      cwd,
+      name: cwd ? baseName(cwd) : String(g.key),
+      count: g.sessions.length,
+      latestMtime: g.latestMtime,
+      sessions: g.sessions
+    });
+  }
+  groups.sort((a, b) => b.latestMtime - a.latestMtime);
+  return groups;
+}
+
 export function isImagePath(p) {
   return IMAGE_EXTS.test(String(p || ''));
 }

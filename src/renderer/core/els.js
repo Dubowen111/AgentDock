@@ -25,6 +25,7 @@ export const els = {
   currentCount: document.getElementById('current-count'),
   globalSearch: document.getElementById('global-search'),
   currentSearch: document.getElementById('current-search'),
+  historyMode: document.getElementById('history-mode'),
   browsePath: document.getElementById('browse-path'),
   browseList: document.getElementById('browse-list'),
   favorites: document.getElementById('favorites'),
